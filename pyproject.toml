@@ -9,6 +9,7 @@ description = "Structured, evidence-grounded LLM-enabled root cause analysis (RC
 readme = "README.md"
 requires-python = ">=3.9"
 license = { file = "LICENSE" }
+authors = [{ name = "Rajib Dash" }]
 dependencies = [
     "pyyaml>=6.0",
 ]

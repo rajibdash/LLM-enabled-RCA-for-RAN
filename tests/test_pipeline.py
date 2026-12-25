@@ -1,7 +1,8 @@
+# Author: Rajib Dash
 import json
 from pathlib import Path
 
-from ran_rca.api.cli import run_pipeline
+from ran_rca.api.pipeline import run_pipeline
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_incident.json"
 

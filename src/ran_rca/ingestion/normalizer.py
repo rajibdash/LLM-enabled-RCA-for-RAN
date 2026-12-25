@@ -1,3 +1,4 @@
+# Author: Rajib Dash
 """Ingestion and normalization helpers.
 
 Implements the "Input Layer" described in Section 7.1 of

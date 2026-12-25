@@ -1,7 +1,9 @@
+# Author: Rajib Dash
 from datetime import datetime
 
 from ran_rca.common.models import Evidence, EvidenceGroup, EvidenceLayer, EvidenceType
-from ran_rca.reasoning.engine import DiagnosticThresholds, ReasoningEngine, run_diagnostic_checks
+from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
+from ran_rca.reasoning.engine import ReasoningEngine
 
 
 def _group_with_attributes(entity_id="cell-0", **attrs):

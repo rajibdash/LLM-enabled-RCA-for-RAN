@@ -1,3 +1,4 @@
+# Author: Rajib Dash
 """Evidence collection and correlation utilities.
 
 Implements the "Evidence Collection and Correlation" stage described in

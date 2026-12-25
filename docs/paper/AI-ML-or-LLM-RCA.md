@@ -5,6 +5,8 @@
 > Sections 6 to 10 describe the design and scope of this repository. They are inspired
 > by the paper but are not part of it.
 
+**Paper authors:** Hao Zhou, Mandar Kulkarni, Hao Chen, Yan Xin and Charlie (Jianzhong) Zhang (Samsung Research America)
+
 **Index Terms:** Large language models (LLMs), root cause analysis (RCA), telecom networks, structured reasoning.
 
 ---
@@ -65,6 +67,11 @@ The evolution of RCA can be viewed as a shift from deterministic rule matching, 
 
 The paper's Fig. 1 compares the three approaches on the same trouble report, which combines alarms, a KPI snapshot, context metadata and a free-text operator note:
 
+- **Alarms and events:** throughput degradation, radio link or handover failures, high PRB utilization
+- **KPI snapshot:** downlink and uplink throughput, PRB utilization, SINR, RSRP and RSRQ, handover success rate and ping-pong handover frequency
+- **Context metadata:** cell ID, PCI, EARFCN or NR-ARFCN, time window, location tag and an optional neighbor list
+- **Operator note:** free text, such as users reporting video lag near a stadium at a given time
+
 | | Rule-based | ML / data-driven | LLM-based |
 |---|---|---|---|
 | Core | Rule library and pattern matcher | Feature extraction and a trained model | LLM reasoning core with RAG and tool calls |
@@ -97,6 +104,15 @@ An agentic LLM system differs from a standard chatbot in its ability to use tool
 Verifiable reasoning refers to a paradigm where the model's output is judged not just by its linguistic fluency, but by its ability to satisfy checkable conditions or rewards. Standard LLMs are typically aligned using human preference, which is subjective and may not reflect technical truth. In the **Reinforcement Learning with Verifiable Rewards (RLVR)** paradigm, a network environment such as a high-fidelity simulator or digital twin can serve as a feedback source. After the LLM proposes a diagnostic path and mitigation action, the system evaluates whether target KPIs such as throughput, packet loss, or handover failure rate improve. Successful reasoning trajectories can be reinforced, while ineffective ones can be penalized. This shifts the alignment objective from human preference alone to operational effectiveness under network constraints.
 
 ### 3.5 Summary of the Progression
+
+Fig. 2 shows the flow of each technique, with external grounding increasing from first to last:
+
+| Technique | Flow in Fig. 2 |
+|---|---|
+| CoT | Telemetry → PHY analysis → MAC/RLC correlation → RRC validation → diagnosis |
+| RAG | Telemetry → query construction → LLM reasoning with 3GPP specs, vendor manuals and a knowledge graph → grounded diagnosis |
+| Agentic | Symptom → LLM planner ↔ tools (network simulator, SON optimization engine, packet analyzer) → environment feedback → action decision |
+| RLVR | State → LLM policy proposal → mitigation action → digital twin or network → KPI reward signal back to the policy |
 
 LLM-enabled RCA does not rely on a single technique but evolves through progressively stronger forms of grounding and environmental coupling:
 
@@ -177,6 +193,8 @@ In this illustrative case, the structured presentation of *Mechanical Downtilt*,
 
 Even with structured inputs, directly fine-tuning an LLM to predict final RCA labels remains insufficient. A single categorical label provides sparse supervision and does not specify how the model should evaluate evidence before reaching a diagnosis. As a result, the model may learn shortcut correlations between surface input patterns and root-cause labels rather than the intended troubleshooting logic.
 
+In the sample case above, for example, a label-only model might blame a moderate RSRP drop on general coverage, or jump to interference because neighbor PCIs are listed, without first checking mobility, scheduling and engineering parameters.
+
 To avoid implicit one-shot reasoning, SEKA-FT introduces **CoT-enabled decision-path control**. Rather than directly mapping complex evidence to a final root-cause label (e.g., "M3"), the model is supervised to first generate intermediate diagnostic assessments derived from structured evidence — such as whether *Maximum UE speed* exceeds a mobility threshold, whether *Scheduled RBs* fall below a resource sufficiency bound, whether *Total handover count* indicates mobility instability, or whether *Maximum UE-to-serving-cell distance* suggests potential coverage overshoot.
 
 These checks convert high-dimensional telecom measurements into compact and verifiable evidence abstractions, and progressively prune unsupported hypotheses before the final RCA decision is generated. In some cases, a decisive abnormality detected at this stage (e.g., excessive mobility speed) may already be sufficient to explain the degradation without further hypothesis exploration. CoT in SEKA-FT is therefore not merely a prompting trick, but a **structured supervision mechanism embedded into fine-tuning**, transforming RCA from direct classification into controlled hypothesis refinement.
@@ -202,7 +220,7 @@ The overall SEKA-FT pipeline proceeds in three stages:
 
 During fine-tuning, SEKA-FT optimizes a **token-level causal language modeling objective** over the structured target sequence, with prompt tokens masked out. The structured target jointly encodes the intermediate diagnostic path, evidence-grounded hypothesis refinement, and final RCA decision — preserving the dependency chain from observed telecom evidence, to diagnostic reasoning, to root-cause identification. Rather than supervising these elements independently, SEKA-FT couples them within a unified **evidence-to-path-to-decision** learning structure, improving supervision density, hallucination resistance, reasoning stability, and the traceability of RCA outputs.
 
-**Notes from Fig. 4.** The figure sums up the intended effect of each stage: Stage 1 lowers input variance, Stage 2 shrinks the hypothesis space and reduces shortcut learning, and Stage 3 raises supervision density and hallucination resistance. It also shows the alignment objective as three parts (label, path consistency and explanation alignment), while the text describes a single causal language modeling objective over the whole target sequence.
+**Notes from Fig. 4.** The figure lists four challenges in the raw input: high-dimensional mixed evidence, sparse labels, unstable reasoning in small models, and root-cause label formats that change. Its output is described as robust to such format changes, and it names 3GPP specifications, vendor manuals and knowledge-graph constraints as knowledge sources. The figure sums up the intended effect of each stage: Stage 1 lowers input variance, Stage 2 shrinks the hypothesis space and reduces shortcut learning, and Stage 3 raises supervision density and hallucination resistance. It also shows the alignment objective as three parts (label, path consistency and explanation alignment), while the text describes a single causal language modeling objective over the whole target sequence.
 
 ---
 
@@ -219,7 +237,7 @@ These two benchmarks provide complementary evaluation settings: TeleLogs emphasi
 
 The structured supervision target is constructed from the original RCA label, benchmark-defined diagnostic checks, and automatically generated evidence-grounded explanations. The primary base model is **Qwen2.5-1.5B-Instruct**, compared against: (1) Regular ICL (in-context learning, no SFT), (2) LSTM (non-LLM sequence-classification baseline), (3) Vanilla SFT (raw input/output from TeleLogs), (4) SFT + Structured Input, (5) SFT + Explanation, and (6) full **SEKA-FT**. Model-scaling effects are additionally evaluated with Qwen2.5-7B-Instruct and Qwen3-32B. LoRA is applied to the last four Transformer blocks; training uses causal LM loss with prompt tokens masked out, AdamW (lr 1e-5), gradient clipping, 12 epochs, batch size 2, max sequence length 2048, mixed precision bf16, on an NVIDIA RTX 6000 Ada GPU.
 
-All results are averaged over ten independent runs with 95% confidence intervals (Student's t-interval). Paired statistical significance is assessed with exact McNemar's test (Accuracy) and a paired permutation test (Macro-F1), with Holm–Bonferroni correction across multiple baselines.
+All results are averaged over ten independent runs with 95% confidence intervals (Student's t-interval). Paired statistical significance, using predictions on the same held-out samples, is assessed with exact McNemar's test (Accuracy) and a paired permutation test (Macro-F1), with Holm–Bonferroni correction across multiple baselines.
 
 ### 5.2 Results on TeleLogs
 
@@ -451,10 +469,17 @@ LLM-enabled-RCA-for-RAN/
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
+│       │   ├── documents.py      # Knowledge entries
+│       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
+│       │   ├── checks.py         # True/false diagnostic checks and thresholds
+│       │   ├── causes.py         # Root-cause catalogue
+│       │   └── engine.py         # Candidate generation and ranking
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       └── api/                  # Pipeline entry point & CLI
+│           ├── pipeline.py       # run_pipeline()
+│           └── cli.py            # rca-pipeline command
 └── tests/
     ├── fixtures/                 # Sample evidence data
     ├── test_ingestion.py         # Data ingestion

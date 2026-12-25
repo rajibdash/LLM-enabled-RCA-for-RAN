@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Author: Rajib Dash
 # Convenience script to run the end-to-end evidence-grounded RCA pipeline.
 #
 # Usage:

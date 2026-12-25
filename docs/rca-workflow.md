@@ -1,7 +1,7 @@
 # RCA Workflow
 
 This document describes the runtime, end-to-end workflow implemented by
-`src/ran_rca/api/cli.py:run_pipeline`, following the nine-stage workflow described in
+`src/ran_rca/api/pipeline.py:run_pipeline`, following the nine-stage workflow described in
 Section 8 of [`AI-ML-or-LLM-RCA.md`](paper/AI-ML-or-LLM-RCA.md).
 
 ## Workflow Stages
@@ -29,7 +29,7 @@ flowchart TD
 | 6. Evidence-Grounded Evaluation | Validate each candidate against the evidence; penalize ambiguity/missing-layer evidence. | `src/ran_rca/validation/validator.py: verify_hypotheses` |
 | 7. Ranking & Final Diagnosis | Rank candidates by score and supporting evidence; build the final result. | `src/ran_rca/reasoning/engine.py: ReasoningEngine.rank`, `src/ran_rca/common/models.py: RCAResult` |
 | 8. Human Review & Remediation | A network operator reviews `RCAResult.explain()` and decides on remediation. | `src/ran_rca/api/cli.py: main` (prints explainable output); human-in-the-loop, out of scope for automation. |
-| 9. Feedback Loop for Improvement | Confirmed/corrected diagnoses feed back into the knowledge base / thresholds / future fine-tuning data. | `src/ran_rca/retrieval/retriever.py: KnowledgeBase.add` (extend with new documents); thresholds in `src/ran_rca/reasoning/engine.py: DiagnosticThresholds` can be tuned from feedback. |
+| 9. Feedback Loop for Improvement | Confirmed/corrected diagnoses feed back into the knowledge base / thresholds / future fine-tuning data. | `src/ran_rca/retrieval/retriever.py: KnowledgeBase.add` (extend with new documents); thresholds in `src/ran_rca/reasoning/checks.py: DiagnosticThresholds` can be tuned from feedback. |
 
 ## Running the Workflow
 
@@ -42,7 +42,7 @@ pip install -r requirements.txt
 Or programmatically (after `pip install -e .`):
 
 ```python
-from ran_rca.api.cli import run_pipeline
+from ran_rca.api.pipeline import run_pipeline
 
 records = [
     {

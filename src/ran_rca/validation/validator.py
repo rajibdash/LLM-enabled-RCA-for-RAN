@@ -1,3 +1,4 @@
+# Author: Rajib Dash
 """Evidence-grounded verification / validation logic.
 
 Implements the "Evidence-Grounded Verification" stage (Section 7.5):

@@ -1,9 +1,10 @@
+# Author: Rajib Dash
 """Regression tests: messy operator data must not stop the pipeline."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from ran_rca.api.cli import run_pipeline
+from ran_rca.api.pipeline import run_pipeline
 from ran_rca.ingestion.normalizer import normalize_record, normalize_records
 
 

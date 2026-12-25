@@ -1,3 +1,4 @@
+# Author: Rajib Dash
 """Prompt templates and prompt builders for LLM-enabled RCA.
 
 Implements the canonical-context-structuring idea from Section 4.1 of

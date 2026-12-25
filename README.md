@@ -51,6 +51,7 @@ Communications Magazine).
   - [Documentation](#documentation)
   - [Contributing](#contributing)
   - [Disclaimer](#disclaimer)
+  - [Authors and Credits](#authors-and-credits)
   - [License](#license)
 
 ## Overview
@@ -413,7 +414,7 @@ sample if you give none.
 **Python**
 
 ```python
-from ran_rca.api.cli import run_pipeline
+from ran_rca.api.pipeline import run_pipeline
 
 records = [
     {
@@ -584,9 +585,11 @@ came from the MAC layer. More evidence from that layer would help settle it.
 **Tune the thresholds and add knowledge.** Pass your own engine to `run_pipeline`:
 
 ```python
-from ran_rca.api.cli import run_pipeline
-from ran_rca.reasoning.engine import DiagnosticThresholds, ReasoningEngine
-from ran_rca.retrieval.retriever import KnowledgeBase, KnowledgeDocument
+from ran_rca.api.pipeline import run_pipeline
+from ran_rca.reasoning.checks import DiagnosticThresholds
+from ran_rca.reasoning.engine import ReasoningEngine
+from ran_rca.retrieval.documents import KnowledgeDocument
+from ran_rca.retrieval.retriever import KnowledgeBase
 
 knowledge = KnowledgeBase()
 knowledge.add(
@@ -614,9 +617,9 @@ records = [
 print(run_pipeline(records, engine=engine).explain())
 ```
 
-**Add a diagnostic check.** Add the test to `run_diagnostic_checks` and its root
-cause to `_CHECK_TO_HYPOTHESIS`, both in
-[`engine.py`](src/ran_rca/reasoning/engine.py).
+**Add a diagnostic check.** Add the test to `run_diagnostic_checks` in
+[`checks.py`](src/ran_rca/reasoning/checks.py), and its root cause to
+`CHECK_TO_CAUSE` in [`causes.py`](src/ran_rca/reasoning/causes.py).
 
 **Connect an LLM.** `build_hypothesis_prompt` in
 [`templates.py`](src/ran_rca/prompts/templates.py) turns correlated evidence and a
@@ -741,10 +744,17 @@ LLM-enabled-RCA-for-RAN/
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
+│       │   ├── documents.py      # Knowledge entries
+│       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
+│       │   ├── checks.py         # True/false diagnostic checks and thresholds
+│       │   ├── causes.py         # Root-cause catalogue
+│       │   └── engine.py         # Candidate generation and ranking
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       └── api/                  # Pipeline entry point & CLI
+│           ├── pipeline.py       # run_pipeline()
+│           └── cli.py            # rca-pipeline command
 └── tests/
     ├── fixtures/                 # Sample evidence data
     ├── test_ingestion.py         # Data ingestion
@@ -788,6 +798,13 @@ request, and add tests for any change in behavior. The
 - Do not rely on it for emergency services or other safety-critical decisions.
 - Remove subscriber data and confidential network details from any files you share
   in issues or pull requests.
+
+## Authors and Credits
+
+- **This repository:** created and maintained by Rajib Dash.
+- **The paper and SEKA-FT:** Hao Zhou, Mandar Kulkarni, Hao Chen, Yan Xin and Charlie
+  (Jianzhong) Zhang, Samsung Research America. If you use their method or results,
+  please cite [their paper](https://arxiv.org/abs/2609.02805).
 
 ## License
 

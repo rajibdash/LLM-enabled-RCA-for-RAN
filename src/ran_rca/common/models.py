@@ -1,3 +1,4 @@
+# Author: Rajib Dash
 """Shared data models for telecom evidence and RCA hypotheses.
 
 These lightweight dataclasses implement the "canonical evidence
