@@ -15,17 +15,28 @@ Communications Magazine).
 
 - **About**
   - [Overview](#overview)
+  - [Background and Key Terms](#background-and-key-terms)
   - [Objective, Purpose and Vision](#objective-purpose-and-vision)
   - [Current Status](#current-status)
-  - [Why Structured RCA](#why-structured-rca)
+  - [The Research Paper](#the-research-paper)
+    - [The Problem](#the-problem)
+    - [From Rules to LLMs](#from-rules-to-llms)
+    - [Four Ways to Use LLMs for RCA](#four-ways-to-use-llms-for-rca)
+    - [The SEKA-FT Method](#the-seka-ft-method)
+    - [The Decision Path](#the-decision-path)
+    - [Experiments](#experiments)
+    - [Results](#results)
+    - [What the Paper Leaves Open](#what-the-paper-leaves-open)
   - [From the Paper to the Code](#from-the-paper-to-the-code)
   - [How It Works](#how-it-works)
+    - [Worked Example](#worked-example)
 - **Using it**
   - [Quick Start](#quick-start)
   - [Usage](#usage)
   - [Input Format](#input-format)
   - [Diagnostic Checks](#diagnostic-checks)
   - [Understanding the Output](#understanding-the-output)
+    - [Common Questions](#common-questions)
   - [Extending the Pipeline](#extending-the-pipeline)
 - **Assessment**
   - [Benefits for Operators](#benefits-for-operators)
@@ -35,7 +46,6 @@ Communications Magazine).
   - [Technical Debt](#technical-debt)
   - [Future Improvements](#future-improvements)
 - **Reference**
-  - [Paper Results](#paper-results)
   - [Repository Structure](#repository-structure)
   - [Development](#development)
   - [Documentation](#documentation)
@@ -55,6 +65,41 @@ comes with the checks and supporting knowledge behind it, so an operator can aud
 the diagnosis before acting on it. The project is for RAN engineers and researchers
 who want a small, readable codebase for studying or prototyping evidence-grounded
 RCA.
+
+**In short:**
+
+| Question | Answer |
+|---|---|
+| What goes in? | A JSON file of network records for one incident |
+| What happens? | The records are cleaned, combined, tested against known fault patterns and scored |
+| What comes out? | A ranked list of likely causes, each with its checks, evidence and a score |
+| Does it use an LLM today? | No. It uses fixed rules, and is structured so that an LLM can be added |
+| Who decides what to do? | The network operator |
+
+## Background and Key Terms
+
+A mobile network has several parts. The **radio access network (RAN)** connects
+phones to nearby base stations. The **transport network** carries traffic from base
+stations to the **core network**, which manages connections and links to the
+internet. A user only sees "slow data", but the fault can be in any of these parts,
+and one fault often causes symptoms in several places.
+
+| Term | Meaning |
+|---|---|
+| RCA | Root cause analysis: finding the underlying cause of a problem, not just its symptoms |
+| UE | User equipment, such as a phone or test device |
+| gNodeB | A 5G base station |
+| Cell | The area served by one base station antenna sector. The *serving cell* is the one the UE is using; *neighbor cells* are nearby |
+| KPI | Key performance indicator, such as download speed |
+| RSRP / SINR | Signal strength / signal quality compared with interference and noise |
+| Resource block (RB) | A unit of radio capacity. Fewer scheduled blocks usually means lower speed |
+| Handover | Moving a connection from one cell to another |
+| Downtilt | How far an antenna points downward. Too much shrinks the coverage area |
+| Overshoot | A cell serving users farther away than intended |
+| PCI | Physical cell identity. Nearby cells with clashing values can interfere |
+| PHY, MAC/RLC, RRC | Radio protocol layers: signal transmission, scheduling and data delivery, and connection control |
+| Evidence | One cleaned-up input record |
+| Hypothesis / candidate | A possible root cause that still has to be checked |
 
 ## Objective, Purpose and Vision
 
@@ -87,31 +132,193 @@ and prototyping. It is not ready for production use.
 | SEKA-FT training code and model | Not included |
 | Evaluation on TeleLogs or TelecomTS | Not done for this code |
 
-## Why Structured RCA
+## The Research Paper
 
-The paper describes telecom RCA as moving through three approaches:
+This section summarizes the paper this project is based on, so you can follow the
+ideas without reading it first. The full text is in the
+[PDF](docs/paper/AI-ML-or-LLM-RCA.pdf) and on
+[arXiv (2609.02805)](https://arxiv.org/abs/2609.02805).
 
-| Approach | Strength | Weakness |
+The paper makes two contributions: an overview of how telecom RCA has evolved
+towards LLMs, and **SEKA-FT** (Structured Evidence- and Knowledge-Aligned
+Fine-Tuning), a method for training a small LLM to diagnose faults step by step.
+
+### The Problem
+
+5G and 6G networks combine radio, transport and core systems, so one fault can show
+up in many places. The cost of failure is high. The paper cites the Rogers (2022),
+Optus (2023) and AT&T (2024) outages, which together disconnected over 100 million
+devices, blocked more than 25,000 emergency calls and caused losses above $100
+million.
+
+LLMs look promising because they can reason in several steps, combine knowledge
+across network domains and explain their conclusions. Used directly, they have three
+weaknesses:
+
+1. **Unstable reasoning:** similar measurements can lead to different conclusions.
+2. **Shallow correlations:** without structured evidence, the model may link
+   symptoms and causes that only appear related.
+3. **Hallucination:** the model may guess a cause that no KPI, topology or
+   configuration data supports.
+
+### From Rules to LLMs
+
+| Approach | How it works | Output | Main weakness |
+|---|---|---|---|
+| Rule-based | Matches alarms and KPIs to known patterns and thresholds | A known fault category, or escalation to an expert | Fails on new patterns; rules are hard to maintain |
+| Machine learning | Learns patterns from labeled or historical data | A predicted cause with a confidence value | Gives little reasoning; depends on its training data |
+| LLM-based | Reasons over telemetry, text and domain knowledge, and can call tools | A diagnosis with evidence and suggested actions | Unreliable unless its reasoning is tied to evidence |
+
+The paper's central point is that adding an LLM is not enough. What matters is
+controlling how the model gets from evidence to a decision.
+
+### Four Ways to Use LLMs for RCA
+
+The paper orders these techniques by how closely they connect the model to the real
+network:
+
+| Technique | Idea | Telecom example |
 |---|---|---|
-| Rule-based expert systems | Transparent and predictable | Rules are maintained by hand and hard to scale |
-| Machine learning classifiers | Learn patterns from large volumes of telemetry | Output a label without explaining it; struggle with unseen faults |
-| Large language models | Reason in steps, combine knowledge across domains and explain themselves | Can hallucinate, reason inconsistently or rely on superficial correlations |
+| Chain-of-thought (CoT) | Reason through intermediate steps | Check the physical layer, then MAC/RLC, then RRC and handover logs |
+| Retrieval-augmented generation (RAG) | Look up trusted sources before answering | Use 3GPP specifications, vendor manuals and past incidents |
+| Agentic orchestration | Let the model plan and use tools, alone or as a team of agents | Run a network simulation or query an antenna optimization system |
+| Reinforcement learning with verifiable rewards (RLVR) | Learn from measured outcomes | Reward a fix if KPIs improve in a digital twin |
 
-The paper's answer is to control *how* a model gets from evidence to a decision:
-put the evidence in a consistent form, work through explicit checks, and tie the
-explanation back to what was observed.
+SEKA-FT builds mainly on structured evidence and step-by-step reasoning. The paper
+presents it as a practical step towards reliable LLM-based RCA.
+
+### The SEKA-FT Method
+
+Training data for RCA often has only a short label, such as "M3", for each case. A
+small model trained on labels alone tends to learn shortcuts. SEKA-FT also teaches it
+the path from evidence to decision, in three stages:
+
+```mermaid
+flowchart LR
+    A[Raw telemetry] --> B["Stage 1<br/>Organize the evidence"]
+    B --> C["Stage 2<br/>Run checks in order"]
+    C --> D["Stage 3<br/>Explain with evidence and knowledge"]
+    D --> E[Explanation and final cause]
+```
+
+| Stage | What it does | Why it helps |
+|---|---|---|
+| 1. Canonical context | Puts evidence into fixed blocks and removes noise | The model always sees the same kind of data in the same place |
+| 2. Decision-path control | Answers simple true/false checks before choosing a cause | Rules out unsupported causes and discourages shortcuts |
+| 3. Anchored explanation | Records the check results, then uses domain knowledge to narrow what is left | Conclusions can be traced to evidence |
+
+Stage 1 uses four evidence blocks:
+
+- **Bottleneck snapshot:** throughput, signal strength and quality, resource blocks
+- **UE global state:** highest speed and greatest distance from the cell
+- **Trajectory-level events:** number of handovers
+- **Serving cell engineering parameters:** antenna tilt, azimuth and height
+
+The training target holds the check results, the explanation and the final decision
+as one sequence. The explanations are generated automatically from the correct label,
+the check results and templates based on domain rules.
+
+### The Decision Path
+
+The paper starts with eight possible causes and runs four checks in order. A positive
+check can identify the cause directly; a negative one removes that cause.
+
+```mermaid
+flowchart TD
+    A[8 candidates] --> B{Speed too high?}
+    B -- Yes --> M4[M4: UE speed]
+    B -- No --> C{Too few resource blocks?}
+    C -- Yes --> M1[M1: Scheduling]
+    C -- No --> D{Frequent handovers?}
+    D -- Yes --> M2[M2: Handovers]
+    D -- No --> E{Too far from the cell?}
+    E -- Yes --> M6[M6: Overshoot]
+    E -- No --> F[M3, M5, M7 or M8 remain]
+    F --> G[Final decision using domain knowledge]
+```
+
+If all causes are equally likely, the average number of candidates left falls from 8
+to 6.25, 4.75, 3.5 and then 2.5 after each check.
+
+In the paper's sample case, throughput drops to 420.88 Mbps, below the 600 Mbps
+target. All four checks are negative, so attention turns to the antenna settings, and
+the answer is M3 (excessive downtilt).
+
+### Experiments
+
+| Item | Details |
+|---|---|
+| TeleLogs | Main benchmark: drive-test KPIs, mobility data and cell engineering parameters, each with a root-cause label |
+| TelecomTS | Second dataset: detailed KPI time series from a 5G lab testbed under live application traffic |
+| Base model | Qwen2.5-1.5B-Instruct |
+| Training | LoRA on the last four Transformer blocks, AdamW, learning rate 1e-5, 12 epochs, batch size 2 |
+| Hardware | NVIDIA RTX 6000 Ada |
+| Reliability | Ten runs per result, 95% confidence intervals and paired significance tests |
+
+### Results
+
+These results are from the paper. **They were not produced by the code in this
+repository.** Higher is better, and 1.0 is perfect.
+
+| Method | TeleLogs accuracy | TeleLogs macro-F1 | TelecomTS accuracy | TelecomTS macro-F1 |
+|---|---|---|---|---|
+| Prompting only, 1.5B | 0.021 ± 0.004 | 0.018 ± 0.003 | 0.033 ± 0.006 | 0.031 ± 0.005 |
+| Prompting only, 7B | 0.053 ± 0.006 | 0.043 ± 0.005 | 0.041 ± 0.005 | 0.028 ± 0.003 |
+| Prompting only, 32B | 0.126 ± 0.010 | 0.109 ± 0.009 | 0.061 ± 0.005 | 0.053 ± 0.004 |
+| LSTM (not an LLM) | 0.132 ± 0.012 | 0.090 ± 0.011 | 0.115 ± 0.010 | 0.080 ± 0.010 |
+| Fine-tuning on raw data | 0.007 ± 0.003 | 0.013 ± 0.004 | 0.050 ± 0.021 | 0.052 ± 0.016 |
+| Fine-tuning + structured input | 0.256 ± 0.018 | 0.234 ± 0.016 | 0.132 ± 0.009 | 0.138 ± 0.009 |
+| Fine-tuning + explanations | 0.030 ± 0.005 | 0.020 ± 0.004 | 0.047 ± 0.008 | 0.041 ± 0.008 |
+| **SEKA-FT** | **0.942 ± 0.006** | **0.937 ± 0.007** | **0.647 ± 0.004** | **0.615 ± 0.005** |
+
+*Accuracy* is the share of correct diagnoses. *Macro-F1* gives every fault type equal
+weight, so rare faults count as much as common ones. "Prompting only" is called
+in-context learning (ICL) in the paper, and "fine-tuning" is supervised fine-tuning
+(SFT).
+
+What the results show:
+
+- **The parts work best together.** Structured input helps, and explanations alone do
+  not. Only the full method performs well.
+- **Structure beat size in these tests.** The 1.5B model with SEKA-FT far outperformed
+  a 32B model that was only prompted.
+- **The reasoning is consistent, not just the answer.** SEKA-FT was close to perfect
+  on the intermediate checks, while the other methods were weak on most of them.
+- **The remaining errors make sense.** Most involve coverage and neighbor-cell faults,
+  which can produce similar signal patterns.
+- **The gain holds on a second dataset, at a lower level.** Accuracy on TelecomTS is
+  0.647, against 0.942 on TeleLogs. The improvement over the best baseline is
+  statistically significant on both (p < 0.001).
+
+### What the Paper Leaves Open
+
+The evaluation covers 5G radio and observability data only. The authors list core and
+transport faults, alarm topology, multi-domain faults, unseen faults and real operator
+incidents as future work.
 
 ## From the Paper to the Code
 
-The paper proposes SEKA-FT (Structured Evidence- and Knowledge-Aligned
-Fine-Tuning), a method for training a small LLM to diagnose faults this way. This
-repository applies the same ideas as ordinary code, without the model training:
+This repository applies the paper's ideas as ordinary code, without training a model:
 
-| SEKA-FT component | Purpose | Counterpart here |
+| Paper idea | Counterpart here |
+|---|---|
+| Canonical context | Every record becomes an `Evidence` object with the same structure |
+| True/false diagnostic checks | Seven checks in the reasoning engine |
+| Knowledge-guided refinement | Knowledge base entries attached to each candidate |
+| Traceable explanation | The `explain()` report lists checks, evidence and score |
+
+The code is **not a reproduction of SEKA-FT**. The main differences are:
+
+| Topic | Paper | This code |
 |---|---|---|
-| Canonical context structuring | Present mixed telemetry in one consistent form | `Evidence` records and the prompt context builder |
-| Decision-path control | Run intermediate checks before choosing a cause | Seven diagnostic checks in the reasoning engine |
-| Evidence- and knowledge-anchored explanations | Show why a cause was chosen | Knowledge base references, validation and `explain()` reports |
+| Reasoning | A fine-tuned LLM | Fixed rules |
+| Order of checks | One after another; a positive check can settle the cause | All at once; several causes can remain and compete |
+| Evidence blocks | Four named blocks | One list of records with type and layer |
+| Downtilt and PCI clash | Considered after the four checks | Direct checks like the others |
+| PCI clash | Same PCI mod 30 in serving and neighbor cells | Must be supplied as a true/false field |
+| M7, faster neighbor cell | Included | Not implemented |
+| M8 | Appears as a candidate but is not described | Used for transport bottlenecks, this project's own choice |
+| Confidence score and validation | Not part of the method | Added by this project |
 
 ## How It Works
 
@@ -133,6 +340,37 @@ flowchart LR
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport. |
 | Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs seven yes/no checks on the evidence and creates one candidate cause for each check that fires. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
+
+### Worked Example
+
+The bundled [sample incident](tests/fixtures/sample_incident.json) is based on the
+paper's example: a drive test where the download speed fell below 600 Mbps. It has
+three records for `cell-0`:
+
+| Record | Key content |
+|---|---|
+| Engineering parameters | Mechanical downtilt of 30 degrees |
+| Drive-test KPIs | 420.88 Mbps, 177 resource blocks, 38 km/h, 0.0856 km from the cell, 1 handover |
+| Alarm | "Downlink throughput below 600 Mbps threshold" |
+
+1. **Ingestion** turns the three records into `Evidence` objects.
+2. **Correlation** puts them in one group: same cell, within 10 seconds.
+3. **Reasoning** runs the checks and rules out the usual suspects:
+
+   | Question | Measured | Limit | Result |
+   |---|---|---|---|
+   | Was the UE moving too fast? | 38 km/h | above 40 | No |
+   | Were too few resource blocks scheduled? | 177 | below 160 | No |
+   | Were there too many handovers? | 1 | 3 or more | No |
+   | Was the UE too far from the cell? | 0.0856 km | above 1.0 | No |
+   | Is the antenna tilted too far down? | 30 degrees | above 20 | **Yes** |
+
+   There is also no sign of a PCI clash or a transport problem, so one candidate
+   remains: **M3, aggressive downtilt**.
+4. **Retrieval** adds the knowledge base entry on downtilt and edge coverage loss.
+5. **Validation** finds physical-layer evidence and no competing cause, so the score
+   stays at 1.0 and the candidate is verified.
+6. **The operator** reviews the report and decides whether to adjust the antenna.
 
 ## Quick Start
 
@@ -213,34 +451,62 @@ even if they come from different cells. See
 | `type` | No | `alarm`, `kpi`, `log`, `topology`, `configuration`, `ticket` or `engineering_parameter`; defaults to `kpi` |
 | `layer` | No | `physical`, `mac_rlc`, `rrc`, `transport`, `core`, `configuration` or `service`; defaults to `unknown` |
 | `description` | No | Free text, such as alarm details |
-| Any other field | No | Kept as a telemetry attribute and used by the diagnostic checks |
+| Any other field | No | Kept as a telemetry attribute |
 
-Records without a required field, or with an invalid timestamp, are skipped with
-a logged warning. Use one timestamp style throughout a file: mixing times with and
-without a time zone causes an error.
+The diagnostic checks read these attributes. All are optional, and a check with no
+data does not fire:
+
+| Attribute | Unit | Used for |
+|---|---|---|
+| `scheduled_rbs` | Resource blocks | M1 |
+| `handover_count` | Count | M2 |
+| `mechanical_downtilt_deg` | Degrees | M3 |
+| `ue_speed_kmh` | km/h | M4 |
+| `pci_mod_collision` | `true` or `false` | M5 |
+| `ue_distance_km` | km | M6 |
+
+Other attributes, such as throughput, RSRP and SINR, are stored but not checked.
+
+**How imperfect data is handled**
+
+- Records without a required field, or with an invalid timestamp, are skipped with a
+  logged warning.
+- Times without a time zone are assumed to be UTC, and all times are converted to
+  UTC. Different timestamp styles can be mixed in one file.
+- Numbers stored as text, such as `"90"`, are converted. Values that are not numbers,
+  such as `"n/a"`, are ignored with a logged warning.
 
 ## Diagnostic Checks
 
 Each check asks one question a RAN engineer would ask while troubleshooting. Codes
-M1 to M6 follow the paper's example case. The handover and downtilt thresholds,
-and all of M8, are specific to this implementation.
+M1 to M6 follow the paper's example case. The paper gives limits for M1, M4 and M6; it
+gives none for handovers or downtilt, so those are this project's own, as is all of
+M8. Unlike the paper, every check runs each time
+([details](#from-the-paper-to-the-code)).
 
-| Code | Root cause | Fires when |
-|---|---|---|
-| M1 | Insufficient scheduled resource blocks | Average `scheduled_rbs` is below 160 |
-| M2 | Frequent handovers | `handover_count` is 3 or more |
-| M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` is above 20 |
-| M4 | Excessive UE speed | `ue_speed_kmh` is above 40 |
-| M5 | PCI collision interference | `pci_mod_collision` is `true` |
-| M6 | Serving-cell coverage overshoot | `ue_distance_km` is above 1.0 |
-| M8 | Transport-layer bottleneck | Transport evidence appears alongside another layer |
+| Code | Root cause | Fires when | Why it slows users down | Layer |
+|---|---|---|---|---|
+| M1 | Insufficient scheduled resource blocks | Average `scheduled_rbs` is below 160 | The UE gets too little radio capacity, for example during congestion | MAC/RLC |
+| M2 | Frequent handovers | `handover_count` is 3 or more | Each cell change can briefly interrupt data | RRC |
+| M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` is above 20 | The signal is weak at the cell edge | Physical |
+| M4 | Excessive UE speed | `ue_speed_kmh` is above 40 | Fast movement makes the radio link less stable | MAC/RLC |
+| M5 | PCI collision interference | `pci_mod_collision` is `true` | A neighbor cell interferes with the serving cell | Physical |
+| M6 | Serving-cell coverage overshoot | `ue_distance_km` is above 1.0 | The UE is served by a cell that is too far away | Physical |
+| M8 | Transport-layer bottleneck | Transport evidence appears alongside another layer | The radio link may be fine, but traffic is held up behind it | Transport |
+
+**Layer** is where validation expects to find evidence for that cause. A cause can
+fire without it, but it will score lower and will not be verified, so set the
+`layer` field on your records.
+
+M8 only shows that transport evidence is present, not that the transport network is
+faulty. Treat it as a prompt to look there.
 
 If no check fires, the pipeline returns a low-confidence `M0` (undetermined)
 result instead of guessing. To tune the numeric thresholds, pass a
 `DiagnosticThresholds` object to
 [`ReasoningEngine`](src/ran_rca/reasoning/engine.py).
 
-M7 in the paper (a neighboring cell offers higher throughput) is not implemented.
+M7 in the paper (a neighboring cell provides higher throughput) is not implemented.
 
 ## Understanding the Output
 
@@ -301,6 +567,17 @@ Confidence score: 0.500 (verified=False)
 
 M2 is not verified because handovers belong to the RRC layer, and the only record
 came from the MAC layer. More evidence from that layer would help settle it.
+
+### Common Questions
+
+| What you see | What it means |
+|---|---|
+| `no root cause candidates found` | No usable records were left. Check that each has an `entity_id` and a valid `timestamp` |
+| `M0`, score 0.100 | Records were read, but no check fired. Check the attribute names and units |
+| `verified=False` | There is no evidence from the cause's own layer, or too many checks fired at once |
+| Several causes with equal scores | The evidence fits more than one cause. Collect more data before deciding |
+| `Skipping unparsable ingestion record` | A record was left out; the message says why |
+| `Ignoring non-numeric` | One value could not be read as a number; the rest of the record was still used |
 
 ## Extending the Pipeline
 
@@ -405,8 +682,6 @@ Known issues in the current code:
 
 | Issue | Effect |
 |---|---|
-| Timestamps with and without a time zone cannot be mixed | The run stops with an error |
-| KPI values are not type-checked | A number stored as text, such as `"90"`, stops the run with an error |
 | Time-window groups are merged again before reasoning | Events months apart, or from different cells, are diagnosed together |
 | Unknown record types are treated as KPIs | Mislabeled data goes unnoticed |
 | Scoring penalties are fixed in the code | They cannot be tuned like the thresholds |
@@ -419,7 +694,6 @@ Known issues in the current code:
 
 **Near term**
 
-- Fix the timestamp and KPI type errors
 - Diagnose each entity and time window separately
 - Add the missing M7 check
 - Add JSON output for use by other tools
@@ -440,26 +714,6 @@ Known issues in the current code:
 
 These are ideas, not commitments, and have no fixed dates.
 
-## Paper Results
-
-These figures are reported in the paper for its SEKA-FT model, which is based on
-Qwen2.5-1.5B-Instruct. They were not produced by the code in this repository.
-
-- **TeleLogs**, the main benchmark, combines drive-test measurements with cell
-  engineering parameters.
-- **TelecomTS** contains detailed KPI time series from a lab 5G testbed.
-
-| Dataset | SEKA-FT accuracy | SEKA-FT macro-F1 | Best baseline accuracy |
-|---|---|---|---|
-| TeleLogs | **0.942 ± 0.006** | **0.937 ± 0.007** | 0.256 ± 0.018 |
-| TelecomTS | **0.647 ± 0.004** | **0.615 ± 0.005** | 0.132 ± 0.009 |
-
-The best baseline on both datasets is supervised fine-tuning with structured
-input. In the paper's tests, the fine-tuned 1.5B model also outperformed a 32B model
-that was only prompted (0.942 against 0.126 accuracy on TeleLogs), which suggests
-that reasoning structure matters more than model size here. See [Section 5 of the paper notes](docs/paper/AI-ML-or-LLM-RCA.md#5-case-study-performance-evaluation-in-5g-throughput-degradation)
-for the full comparison.
-
 ## Repository Structure
 
 ```text
@@ -475,7 +729,7 @@ LLM-enabled-RCA-for-RAN/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
 │   └── paper/
-│       ├── AI-ML-or-LLM-RCA.md   # Full detailed paper content & framework design
+│       ├── AI-ML-or-LLM-RCA.md   # Paper notes & this project's design
 │       └── AI-ML-or-LLM-RCA.pdf  # Source paper (primary reference)
 ├── notebooks/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
@@ -497,6 +751,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification
+    ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
 ```
@@ -515,8 +770,8 @@ on Python 3.9, 3.12 and 3.15 for every pull request and every push to `main`.
 
 - [Architecture](docs/architecture.md): how each module works
 - [RCA workflow](docs/rca-workflow.md): the nine-stage workflow and how it maps to the code
-- [Paper notes](docs/paper/AI-ML-or-LLM-RCA.md): motivation, the SEKA-FT framework, results and references
-- [Paper (PDF)](docs/paper/AI-ML-or-LLM-RCA.pdf): the original source
+- [Paper notes](docs/paper/AI-ML-or-LLM-RCA.md): a detailed account of the paper, plus this project's own design notes
+- [Paper (PDF)](docs/paper/AI-ML-or-LLM-RCA.pdf): the original source, also on [arXiv](https://arxiv.org/abs/2609.02805)
 
 ## Contributing
 
