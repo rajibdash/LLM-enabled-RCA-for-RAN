@@ -72,13 +72,34 @@ def _parse_timestamp(value: Any) -> datetime:
     return parsed.astimezone(UTC)
 
 
+def _parse_layers(value: Any, entity_id: Any) -> tuple[EvidenceLayer, ...]:
+    """Read a ``layer`` field, which is one name or a list of names.
+
+    Repeated layers are merged. Unrecognized names are logged and left
+    out; if nothing usable remains, the result is ``UNKNOWN`` alone.
+    """
+    names = value if isinstance(value, (list, tuple)) else [value]
+    layers: list[EvidenceLayer] = []
+    for name in names:
+        raw = str(name or "").strip().lower()
+        if not raw or raw == EvidenceLayer.UNKNOWN.value:
+            continue
+        layer = _LAYER_ALIASES.get(raw)
+        if layer is None:
+            logger.warning("Unknown layer %r for entity %s", raw, entity_id)
+        elif layer not in layers:
+            layers.append(layer)
+    return tuple(layers) or (EvidenceLayer.UNKNOWN,)
+
+
 def normalize_record(record: dict[str, Any]) -> Evidence:
     """Normalize a single raw telemetry/incident record into ``Evidence``.
 
     The raw record is expected to contain at least ``source``,
     ``entity_id`` and ``timestamp`` keys. ``type`` and ``layer`` are
     optionally used to classify the evidence. A missing type means ``KPI``
-    and a missing layer means ``UNKNOWN``. Values that are not recognized
+    and a missing layer means ``UNKNOWN``. ``layer`` can also be a list, for
+    a record that covers several layers. Values that are not recognized
     become ``UNKNOWN`` and are logged, so mislabeled data is noticed. Any
     remaining keys are treated as telemetry attributes.
     """
@@ -92,10 +113,7 @@ def normalize_record(record: dict[str, Any]) -> Evidence:
     if raw_type and raw_type not in _TYPE_ALIASES:
         logger.warning("Unknown record type %r for entity %s", raw_type, record["entity_id"])
 
-    raw_layer = str(record.get("layer") or "").strip().lower()
-    layer = _LAYER_ALIASES.get(raw_layer, EvidenceLayer.UNKNOWN)
-    if raw_layer and raw_layer not in _LAYER_ALIASES and raw_layer != EvidenceLayer.UNKNOWN.value:
-        logger.warning("Unknown layer %r for entity %s", raw_layer, record["entity_id"])
+    layer, *other_layers = _parse_layers(record.get("layer"), record["entity_id"])
 
     # Everything that is not part of the fixed schema is telemetry.
     reserved = {"source", "entity_id", "timestamp", "type", "layer", "description"}
@@ -108,6 +126,7 @@ def normalize_record(record: dict[str, Any]) -> Evidence:
         timestamp=_parse_timestamp(record["timestamp"]),
         attributes=attributes,
         layer=layer,
+        other_layers=tuple(other_layers),
         description=record.get("description", ""),
     )
 

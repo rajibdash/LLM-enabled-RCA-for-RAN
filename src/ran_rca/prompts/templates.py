@@ -32,7 +32,7 @@ def format_evidence_block(evidence: Evidence) -> str:
     parts = [
         f"[{evidence.evidence_type.value}]",
         f"entity={evidence.entity_id}",
-        f"layer={evidence.layer.value}",
+        f"layer={'+'.join(layer.value for layer in evidence.layers)}",
         f"time={evidence.timestamp.isoformat()}",
     ]
     if attrs:

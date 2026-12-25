@@ -126,13 +126,13 @@ def find_cross_layer_groups(
     groups_by_entity: dict[str, list[EvidenceGroup]],
 ) -> dict[str, list[EvidenceGroup]]:
     """Filter correlated groups down to those exhibiting cross-layer
-    evidence (more than one distinct ``EvidenceLayer``), which the paper
-    highlights as the interesting/ambiguous case for RCA (e.g. a radio KPI
-    degradation whose real cause lies in transport or core)."""
+    evidence (more than one distinct ``EvidenceLayer``). These are the
+    ambiguous cases, such as a radio KPI degradation whose real cause lies
+    in the transport or core network."""
     filtered: dict[str, list[EvidenceGroup]] = {}
     for entity_id, groups in groups_by_entity.items():
         cross_layer_groups = [
-            g for g in groups if len({e.layer for e in g.evidences}) > 1
+            g for g in groups if len(g.covered_layers()) > 1
         ]
         if cross_layer_groups:
             filtered[entity_id] = cross_layer_groups

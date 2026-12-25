@@ -17,7 +17,7 @@ class KnowledgeDocument:
 
 def default_documents() -> list[KnowledgeDocument]:
     """A small built-in seed knowledge base covering common telecom RCA
-    failure domains referenced throughout the paper (coverage/downtilt,
+    failure domains, written for this project (coverage/downtilt,
     mobility/handover, resource scheduling, interference, transport)."""
     return [
         KnowledgeDocument(

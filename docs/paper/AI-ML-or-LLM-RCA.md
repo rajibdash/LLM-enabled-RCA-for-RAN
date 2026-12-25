@@ -15,23 +15,23 @@
 
 Root cause analysis (RCA) is a critical task in telecom network operations, but diagnosing performance degradations in modern 5G and emerging 6G networks remains challenging due to complex cross-layer dependencies. While large language models (LLMs) offer promising capabilities for reasoning and knowledge integration, directly applying vanilla LLMs to telecom RCA often leads to hallucination, unstable reasoning, and poor alignment with structured network evidence.
 
-This work first reviews the evolution of telecom RCA from rule-based and machine learning (ML) approaches to emerging LLM-enabled techniques, and provides an overview of recent paradigms, including structured reasoning, retrieval-augmented knowledge grounding, agentic orchestration, and verifiable reasoning. So, building upon these insights, here proposed a **structured reasoning framework for LLM-enabled telecom RCA** that aligns diagnostic reasoning with telecom-specific evidence and domain knowledge. The proposed approach first organizes heterogeneous network telemetry into canonical contexts, then enforces decision-path reasoning during diagnosis, and finally generates evidence-grounded explanations for reliable fault identification.
+This work first reviews the evolution of telecom RCA from rule-based and machine learning (ML) approaches to emerging LLM-enabled techniques, and provides an overview of recent paradigms, including structured reasoning, retrieval-augmented knowledge grounding, agentic orchestration, and verifiable reasoning. Building on this, it proposes a **structured reasoning framework for LLM-enabled telecom RCA** that aligns diagnostic reasoning with telecom-specific evidence and domain knowledge. The proposed approach first organizes heterogeneous network telemetry into canonical contexts, then enforces decision-path reasoning during diagnosis, and finally generates evidence-grounded explanations for reliable fault identification.
 
-Experimental results on two 5G RCA datasets, **TeleLogs** and **TelecomTS**, demonstrate that the proposed framework — named **SEKA-FT** (Structured Evidence- and Knowledge-Aligned Fine-Tuning) — consistently improves diagnostic accuracy and decision consistency compared with baseline techniques. These __cross-dataset__ results highlight the importance of structured reasoning design for practical LLM-based RCA systems in next-generation telecom networks.
+Experimental results on two 5G RCA datasets, **TeleLogs** and **TelecomTS**, demonstrate that the proposed framework — named **SEKA-FT** (Structured Evidence- and Knowledge-Aligned Fine-Tuning) — consistently improves diagnostic accuracy and decision consistency compared with baseline techniques. These cross-dataset results highlight the importance of structured reasoning design for practical LLM-based RCA systems in next-generation telecom networks.
 
 ---
 
 ## 1. Introduction and Motivation
 
-With the deployment of 5G-Advanced and the emerging 6G networks, telecom systems are evolving into highly complex and large-scale infrastructures. These networks integrate heterogeneous components across radio, transport, and core layers, making reliable operation increasingly challenging. As a result, network failures and service degradations(measured by KPI) may lead to significant operational consequences.
+With the deployment of 5G-Advanced and the emerging 6G networks, telecom systems are evolving into highly complex and large-scale infrastructures. These networks integrate heterogeneous components across radio, transport, and core layers, making reliable operation increasingly challenging. As a result, network failures and service degradations may lead to significant operational consequences.
 
-Real-world incidents illustrate the stakes: the **Rogers outage in Canada (2022)**, the **AT&T outage in the United States (2024)**, and the **Optus outage in Australia (2023)** disrupted connectivity for over **100 million devices**, blocked more than **25,000 emergency calls**, and caused nationwide disruptions to payment systems, transportation networks, and healthcare services, with more than **$100 million** in losses.
+Real-world incidents illustrate the stakes: the **Rogers outage in Canada (2022)**, the **AT&T outage in the United States (2024)**, and the **Optus outage in Australia (2023)** disrupted connectivity for over **100 million devices**, blocked more than **25,000 emergency calls**, and caused nationwide disruptions to payment systems, transportation networks, and healthcare services, with more than **$100 million** in losses [1].
 
-Traditionally, telecom RCA has relied on **rule-based expert systems** and, more recently, **ML techniques**. Early RCA solutions rely on predefined alarm patterns or KPI thresholds to trigger corresponding troubleshooting procedures. To improve scalability, data-driven ML models have been introduced to detect and classify potential faults. These approaches can process large volumes of telemetry data, but they primarily perform statistical pattern recognition rather than explicit diagnostic reasoning. As a result, ML-based RCA systems often struggle to adapt to unseen failure modes without extensive retraining.
+Traditionally, telecom RCA has relied on **rule-based expert systems** and, more recently, **ML techniques** [2]. Early RCA solutions rely on predefined alarm patterns or KPI thresholds to trigger corresponding troubleshooting procedures. To improve scalability, data-driven ML models have been introduced to detect and classify potential faults. These approaches can process large volumes of telemetry data, but they primarily perform statistical pattern recognition rather than explicit diagnostic reasoning. As a result, ML-based RCA systems often struggle to adapt to unseen failure modes without extensive retraining [3].
 
 ### 1.1 Why LLMs Are Useful for Telecom RCA
 
-Recently, large language models (LLMs) have been successfully applied across many fields and offer promising opportunities for telecom, e.g., knowledge understanding, power control, traffic prediction, and network management. LLMs have several critical advantages over traditional rule-based and ML approaches for telecom RCA:
+Recently, large language models (LLMs) have been successfully applied across many fields and offer promising opportunities for telecom, e.g., knowledge understanding [4], power control [5], traffic prediction [6], and network management [7]. LLMs have several critical advantages over traditional rule-based and ML approaches for telecom RCA:
 
 1. **Strong reasoning capabilities that enable multi-step diagnostic analysis.** Unlike rule engines that follow predefined logic and ML models that primarily learn statistical correlations, LLMs can perform step-by-step reasoning across multiple system indicators to infer potential root causes.
 2. **Cross-domain knowledge integration.** LLMs can integrate knowledge across heterogeneous domains, e.g., radio access, transport, and core networks — reasoning that is difficult for traditional methods that typically operate on isolated feature sets.
@@ -41,19 +41,26 @@ Recently, large language models (LLMs) have been successfully applied across man
 
 Despite these advantages, directly applying vanilla LLMs to telecom RCA remains challenging:
 
-1. **Unstable reasoning.** Telecom RCA often requires systematic verification of multiple diagnostic factors, such as mobility behavior, resource scheduling, and coverage geometry. Vanilla LLMs may produce inconsistent reasoning paths when interpreting similar sets of network measurements.
-2. **Heterogeneous, structured evidence across layers.** Telecom RCA involves heterogeneous and structured evidence from multiple system layers. Without explicit mechanisms to align structured telemetry with diagnostic reasoning, LLMs may rely on superficial correlations rather than causal relationships between network events and performance degradations.
-3. **Hallucination.** Incorrect conclusions may arise when the model speculates about potential causes without grounding its reasoning in concrete indicators such as KPIs, topology relationships, or configuration parameters.
-4. **Complexity of network dependencies.** Faults often span multiple layers and domains (radio, transport, core), making isolated symptom analysis unreliable.
-5. **Sparse and heterogeneous data.** Operator data may be inconsistent, partial, or difficult to correlate across sources.
-6. **Interpretability and trust.** For network operators, the diagnostic process needs to be explainable and auditable before any remediation action is taken.
+1. **Unstable reasoning.** Telecom RCA often requires systematic verification of multiple diagnostic factors, such as mobility behavior, resource scheduling, and coverage geometry. Vanilla LLMs may produce inconsistent reasoning paths when interpreting similar sets of network measurements [8].
+2. **Heterogeneous, structured evidence across layers.** Telecom RCA involves heterogeneous and structured evidence from multiple system layers. Without explicit mechanisms to align structured telemetry with diagnostic reasoning, LLMs may rely on superficial correlations rather than causal relationships between network events and performance degradations [9].
+3. **Hallucination.** Incorrect conclusions may arise when the model speculates about potential causes without grounding its reasoning in concrete indicators such as KPIs, topology relationships, or configuration parameters [10].
 
-These limitations motivate a more structured and disciplined approach to LLM use in RCA — one that moves away from treating RCA as a simple "input-to-label" prediction task.
+The authors therefore treat RCA as a structured reasoning problem instead of an input-to-label prediction task: the evidence is examined step by step before a root cause is chosen.
+
+> **Not from the paper.** This project adds three practical concerns to that list: faults often span several network layers, operator data can be partial or inconsistent, and engineers need to be able to audit a diagnosis before acting on it.
 
 ### 1.3 Contributions of the Paper
 
 1. **A systematic overview** of how telecom RCA has evolved, and of the ways LLMs can support it: structured reasoning, RAG, agentic orchestration and RLVR.
-2. **SEKA-FT**, a fine-tuning framework for telecom RCA that trains on evidence, intermediate checks, root-cause decisions and explanations together, so the model learns a reasoning path as well as a label.
+2. **SEKA-FT**, a fine-tuning framework for telecom RCA that trains on evidence, intermediate checks, root-cause decisions and explanations together, so the model learns a reasoning path as well as a label. The technical contribution is encoding these elements jointly, in line with how the steps of a telecom diagnosis depend on each other.
+
+SEKA-FT follows an evidence-to-path-to-decision structure with three parts:
+
+- **Canonical context blocks** let user-plane KPIs, mobility statistics, neighbor-cell relations and engineering parameters be read consistently.
+- **Decision-path reasoning** splits RCA into staged checks, so that unsupported hypotheses are ruled out before the final answer.
+- **Evidence-grounded explanations** are part of the training target, so that diagnoses stay traceable to telecom indicators and domain knowledge.
+
+The aim is to improve both the accuracy of the root cause and the trustworthiness of the diagnosis. The case studies on two datasets show gains over ICL, non-LLM and SFT baselines, which the authors take as evidence that the method is not tied to one dataset template.
 
 ---
 
@@ -93,19 +100,19 @@ This section presents a progression path of LLM-enabled paradigms for telecom RC
 
 ### 3.1 Chain-of-Thought (CoT): Structuring Diagnostic Logic
 
-CoT is a prompting technique that encourages LLMs to generate a series of intermediate reasoning steps before reaching a final answer. In telecom RCA, this is important because one-shot inference often fails to capture cross-layer dependencies. For example, when a gNodeB reports downlink throughput degradation, a vanilla LLM may directly attribute the issue to congestion without checking control-plane events. A structured CoT can instead guide the model through staged verification: first evaluating physical-layer indicators, then checking MAC/RLC-layer evidence, and finally correlating the observations with RRC or handover-related signalling logs. This illustrates why RCA should be organized as an explicit diagnostic path rather than a direct label prediction process.
+CoT is a prompting technique that encourages LLMs to generate a series of intermediate reasoning steps before reaching a final answer [11]. In telecom RCA, this is important because one-shot inference often fails to capture cross-layer dependencies. For example, when a gNodeB reports downlink throughput degradation, a vanilla LLM may directly attribute the issue to congestion without checking control-plane events. A structured CoT can instead guide the model through staged verification: first evaluating physical-layer indicators, then checking MAC/RLC-layer evidence, and finally correlating the observations with RRC or handover-related signalling logs. This illustrates why RCA should be organized as an explicit diagnostic path rather than a direct label prediction process.
 
 ### 3.2 Retrieval-Augmented Generation (RAG): Knowledge Grounding
 
-Standard LLMs often produce plausible but technically incorrect hallucinations. RAG allows an LLM to retrieve relevant information from an external, authoritative knowledge base before generating a response. For telecom RCA, a RAG system can retrieve relevant materials such as 3GPP specifications, vendor manuals, historical incident reports, or verified troubleshooting rules based on the current telemetry or alarm context. The retrieved evidence can then constrain the LLM's diagnosis and reduce hallucination. For instance, when throughput degradation is observed in a serving cell, the system may trace related transport, core-network, or neighboring-cell dependencies that are not directly visible from local KPIs. This shows that reliable LLM-based RCA requires not only language reasoning, but also external grounding in domain knowledge and network structure.
+Standard LLMs often produce plausible but technically incorrect hallucinations. RAG allows an LLM to retrieve relevant information from an external, authoritative knowledge base before generating a response [12]. For telecom RCA, a RAG system can retrieve relevant materials such as 3GPP specifications, vendor manuals, historical incident reports, or verified troubleshooting rules based on the current telemetry or alarm context. The retrieved evidence can then constrain the LLM's diagnosis and reduce hallucination. For instance, when throughput degradation is observed in a serving cell, the system may trace related transport, core-network, or neighboring-cell dependencies that are not directly visible from local KPIs. This shows that reliable LLM-based RCA requires not only language reasoning, but also external grounding in domain knowledge and network structure.
 
 ### 3.3 Agentic Orchestration: Environment-Interactive Planning
 
-An agentic LLM system differs from a standard chatbot in its ability to use tools and execute multi-step plans autonomously to achieve a goal. While a direct LLM interface is limited to the information provided in the prompt, an LLM agent can interact with external systems through API calls. In telecom RCA, an agentic framework can treat the LLM as a coordinator that verifies diagnostic hypotheses using specialized tools — e.g., triggering an ns-3 simulation to estimate the impact of a configuration change, or querying a self-organizing network (SON) module for antenna-tilt or power-control recommendations. The agentic paradigm can naturally extend to a **multi-agent system**, where the complex RCA workflow is decomposed into specialized roles forming a collaborative "expert team" (e.g., solution planning, log analysis, configuration validation). Such orchestration is useful for multi-domain failures where no single evidence source is sufficient.
+An agentic LLM system differs from a standard chatbot in its ability to use tools and execute multi-step plans autonomously to achieve a goal. While a direct LLM interface is limited to the information provided in the prompt, an LLM agent can interact with external systems through API calls [13]. In telecom RCA, an agentic framework can treat the LLM as a coordinator that verifies diagnostic hypotheses using specialized tools — e.g., triggering an ns-3 simulation to estimate the impact of a configuration change, or querying a self-organizing network (SON) module for antenna-tilt or power-control recommendations. The agentic paradigm can naturally extend to a **multi-agent system**, where the complex RCA workflow is decomposed into specialized roles forming a collaborative "expert team" (e.g., solution planning, log analysis, configuration validation). Such orchestration is useful for multi-domain failures where no single evidence source is sufficient.
 
 ### 3.4 RLVR: Physically Verifiable Reasoning and Alignment
 
-Verifiable reasoning refers to a paradigm where the model's output is judged not just by its linguistic fluency, but by its ability to satisfy checkable conditions or rewards. Standard LLMs are typically aligned using human preference, which is subjective and may not reflect technical truth. In the **Reinforcement Learning with Verifiable Rewards (RLVR)** paradigm, a network environment such as a high-fidelity simulator or digital twin can serve as a feedback source. After the LLM proposes a diagnostic path and mitigation action, the system evaluates whether target KPIs such as throughput, packet loss, or handover failure rate improve. Successful reasoning trajectories can be reinforced, while ineffective ones can be penalized. This shifts the alignment objective from human preference alone to operational effectiveness under network constraints.
+Verifiable reasoning refers to a paradigm where the model's output is judged not just by its linguistic fluency, but by its ability to satisfy checkable conditions or rewards. Standard LLMs are typically aligned using human preference, which is subjective and may not reflect technical truth [14]. In the **Reinforcement Learning with Verifiable Rewards (RLVR)** paradigm, a network environment such as a high-fidelity simulator or digital twin can serve as a feedback source. After the LLM proposes a diagnostic path and mitigation action, the system evaluates whether target KPIs such as throughput, packet loss, or handover failure rate improve. Successful reasoning trajectories can be reinforced, while ineffective ones can be penalized. This shifts the alignment objective from human preference alone to operational effectiveness under network constraints.
 
 ### 3.5 Summary of the Progression
 
@@ -144,6 +151,8 @@ SEKA-FT formulates telecom RCA fine-tuning around a unified **evidence-to-path-t
 ### 4.1 Canonical Context Structuring for Stable RCA Fine-Tuning
 
 In practical telecom environments, RCA tasks involve highly heterogeneous inputs such as troubleshooting tickets, user-plane tables, and OSS system logs. Directly feeding these raw and loosely organized inputs into LLMs can introduce representational inconsistency and degrade fine-tuning stability. If similar evidence is presented in different formats across samples, the model may learn unstable reasoning trajectories even when the underlying diagnostic logic is the same.
+
+A well-resolved troubleshooting report also needs a standardized output, with a clear root cause and structured reasoning steps.
 
 Canonical context structuring normalizes heterogeneous RCA context into consistent evidence blocks by:
 
@@ -205,7 +214,7 @@ In this illustrative case, the structured presentation of *Mechanical Downtilt*,
 
 Even with structured inputs, directly fine-tuning an LLM to predict final RCA labels remains insufficient. A single categorical label provides sparse supervision and does not specify how the model should evaluate evidence before reaching a diagnosis. As a result, the model may learn shortcut correlations between surface input patterns and root-cause labels rather than the intended troubleshooting logic.
 
-In the sample case above, for example, a label-only model might blame a moderate RSRP drop on general coverage, or jump to interference because neighbor PCIs are listed, without first checking mobility, scheduling and engineering parameters.
+In the sample case above, for example, a label-only model might blame a moderate RSRP drop on general coverage, or jump to interference because neighbor PCIs are listed, without first checking mobility, scheduling and engineering parameters. The cause of such errors is that training on labels alone does not constrain the reasoning used to reach the answer.
 
 To avoid implicit one-shot reasoning, SEKA-FT introduces **CoT-enabled decision-path control**. Rather than directly mapping complex evidence to a final root-cause label (e.g., "M3"), the model is supervised to first generate intermediate diagnostic assessments derived from structured evidence — such as whether *Maximum UE speed* exceeds a mobility threshold, whether *Scheduled RBs* fall below a resource sufficiency bound, whether *Total handover count* indicates mobility instability, or whether *Maximum UE-to-serving-cell distance* suggests potential coverage overshoot.
 
@@ -220,15 +229,17 @@ SEKA-FT uses explanations as **structured supervision carriers**, so the trainin
 - **Step 1 — Evidence extraction**: the model evaluates core dimensions of telecom troubleshooting (mobility behavior, scheduling sufficiency, handover instability, coverage distance) as interpretable checks, providing a controllable evidence basis.
 - **Step 2 — Knowledge-guided decision refinement**: conditioned on Step 1's outcomes, the model narrows its hypothesis space. For example, if all checks (`Speed_check`, `Low_RB_check`, `Handover_check`, `Distance_check`) are `False`, mobility-driven degradation, resource starvation, frequent handovers, and excessive coverage distance are eliminated as primary causes, and reasoning focus narrows to serving-cell engineering parameters (downtilt, digital tilt, antenna height).
 
+The check results state which causal dimensions the telemetry supports or contradicts. The model therefore does not reconsider every root cause from scratch in Step 2; it refines the set that Step 1 left open.
+
 This structured transition from evidence extraction to knowledge-conditioned hypothesis refinement embodies the core logic of SEKA-FT's multi-stage reasoning design, reducing hallucinated reasoning and improving the traceability of RCA outputs.
 
 ### 4.4 Integrated SEKA-FT Framework and Alignment Objective
 
-The overall SEKA-FT pipeline proceeds in three stages:
+The pipeline starts from raw troubleshooting inputs: user-plane KPIs, control-plane logs, neighbor-cell relationships and serving-cell engineering parameters. These usually come with a single label, such as "M3", and fine-tuning a small LLM directly on such sparse supervision can lead to unstable or shortcut-based reasoning. SEKA-FT addresses this in three stages:
 
 - **Stage 1 — Canonical context alignment** (input level): heterogeneous evidence is normalized into consistent semantic slots, including bottleneck snapshots, UE global states, trajectory-level events, and engineering parameters. This stabilizes the input feature space and provides a consistent evidence interface for downstream reasoning.
 - **Stage 2 — CoT-based decision-path control**: instead of directly mapping structured evidence to a final root-cause label, the model first generates intermediate diagnostic checks (mobility, scheduling sufficiency, handover instability, coverage distance). These checks prune unsupported hypotheses and progressively contract the effective RCA decision space, as visualized by a tree-pruning process from unconstrained label selection to a smaller set of plausible candidates.
-- **Stage 3 — Evidence- and knowledge-aligned explanation supervision**: the supervision signal expands from a single categorical label to a multi-layer reasoning sequence — Layer 1 encodes check-based evidence abstraction, Layer 2 performs knowledge-conditioned hypothesis refinement grounded in domain constraints.
+- **Stage 3 — Evidence- and knowledge-aligned explanation supervision**: the supervision signal expands from a single categorical label to a multi-layer reasoning sequence — Layer 1 encodes check-based evidence abstraction, Layer 2 performs knowledge-conditioned hypothesis refinement grounded in domain constraints. Conclusions are meant to be accurate at the label level and also traceable to validated evidence and engineering knowledge.
 
 During fine-tuning, SEKA-FT optimizes a **token-level causal language modeling objective** over the structured target sequence, with prompt tokens masked out. The structured target jointly encodes the intermediate diagnostic path, evidence-grounded hypothesis refinement, and final RCA decision — preserving the dependency chain from observed telecom evidence, to diagnostic reasoning, to root-cause identification. Rather than supervising these elements independently, SEKA-FT couples them within a unified **evidence-to-path-to-decision** learning structure, improving supervision density, hallucination resistance, reasoning stability, and the traceability of RCA outputs.
 
@@ -246,14 +257,14 @@ During fine-tuning, SEKA-FT optimizes a **token-level causal language modeling o
 
 SEKA-FT is evaluated on two 5G RCA datasets:
 
-1. **TeleLogs** (primary benchmark, associated with the GSMA LLM benchmarks initiative) — structured user-plane KPIs, mobility statistics, serving-cell engineering parameters, and a corresponding root-cause label.
-2. **TelecomTS** — a 5G observability dataset derived from a lab-deployed testbed with high-resolution KPI records collected from both the base station and user device under live application traffic.
+1. **TeleLogs** [8] (primary benchmark, associated with the GSMA LLM benchmarks initiative) — structured user-plane KPIs, mobility statistics, serving-cell engineering parameters, and a corresponding root-cause label.
+2. **TelecomTS** [15] — a 5G observability dataset derived from a lab-deployed testbed with high-resolution KPI records collected from both the base station and user device under live application traffic.
 
 These two benchmarks provide complementary evaluation settings: TeleLogs emphasizes joint reasoning over drive-test measurements, neighbor-cell relations, and engineering configurations, whereas TelecomTS introduces testbed-based multi-channel temporal KPI observations under diverse network conditions.
 
-The structured supervision target is constructed from the original RCA label, benchmark-defined diagnostic checks, and automatically generated evidence-grounded explanations. The primary base model is **Qwen2.5-1.5B-Instruct**, compared against: (1) Regular ICL (in-context learning, no SFT), (2) LSTM (non-LLM sequence-classification baseline), (3) Vanilla SFT (raw input/output from TeleLogs), (4) SFT + Structured Input, (5) SFT + Explanation, and (6) full **SEKA-FT**. Model-scaling effects are additionally evaluated with Qwen2.5-7B-Instruct and Qwen3-32B. LoRA is applied to the last four Transformer blocks; training uses causal LM loss with prompt tokens masked out, AdamW (lr 1e-5), gradient clipping, 12 epochs, batch size 2, max sequence length 2048, mixed precision bf16, on an NVIDIA RTX 6000 Ada GPU.
+The structured supervision target is constructed from the original RCA label, benchmark-defined diagnostic checks, and automatically generated evidence-grounded explanations. The primary base model is **Qwen2.5-1.5B-Instruct**, compared against: (1) Regular ICL (in-context learning, no SFT), (2) LSTM (non-LLM sequence-classification baseline), (3) Vanilla SFT (raw input/output from TeleLogs), (4) SFT + Structured Input, (5) SFT + Explanation, and (6) full **SEKA-FT**. Baselines (4) and (5) each use one part of the method: (4) uses the structured input of Section 4.1, and (5) uses the reasoning and explanations of Sections 4.2 and 4.3. Model-scaling effects are additionally evaluated with Qwen2.5-7B-Instruct and Qwen3-32B. LoRA is applied to the last four Transformer blocks; training uses causal LM loss with prompt tokens masked out, AdamW (lr 1e-5), gradient clipping, 12 epochs, batch size 2, max sequence length 2048, mixed precision bf16, on an NVIDIA RTX 6000 Ada GPU.
 
-All results are averaged over ten independent runs with 95% confidence intervals (Student's t-interval). Paired statistical significance, using predictions on the same held-out samples, is assessed with exact McNemar's test (Accuracy) and a paired permutation test (Macro-F1), with Holm–Bonferroni correction across multiple baselines.
+All results are averaged over ten independent runs with different random seeds and reported with 95% confidence intervals (Student's t-interval, from the sample mean and standard deviation of the ten runs). Paired statistical significance, using predictions on the same held-out samples, is assessed with exact McNemar's test (Accuracy) and a paired permutation test (Macro-F1), with Holm–Bonferroni correction across multiple baselines.
 
 ### 5.2 Results on TeleLogs
 
@@ -295,9 +306,10 @@ All results are averaged over ten independent runs with 95% confidence intervals
 Key observations:
 
 - **Convergence (Fig. 5b):** over 12 epochs, SEKA-FT improves quickly and stays high. SFT + Structured Input is stable but levels off much lower, and the other two SFT variants barely improve.
+- **LSTM baseline:** at 0.132 Accuracy and 0.090 Macro-F1 it beats Vanilla SFT, but the paper describes it as considerably weaker than the structured LLM-based approaches.
 - **How the checks are defined:** they are deterministic and come from the original RCA definitions, not from thresholds tuned on test results. For example, high speed means above 40 km/h, and insufficient RBs means an average below 160.
 - **How explanations are built:** automatically, from the ground-truth label, the check results and domain-rule templates.
-- **Accuracy by category (Fig. 5e):** C2 and C8 are classified almost perfectly, and C5 and C7 are also consistently high.
+- **Accuracy by category (Fig. 5e):** C2 and C8 are classified almost perfectly, and C5 and C7 are also consistently high, which the authors attribute to relatively distinctive evidence patterns.
 - Vanilla SFT and SFT + Explanation remain close to random-level performance, showing that neither direct fine-tuning on raw inputs nor explanation supervision alone is sufficient.
 - SFT + Structured Input confirms the benefit of canonical context structuring but remains substantially below SEKA-FT.
 - Increasing model size under ICL alone (up to Qwen3-32B) reaches only 0.126 Accuracy / 0.109 Macro-F1 — **structured fine-tuning with a lightweight 1.5B model outperforms simply scaling up model size**.
@@ -319,7 +331,9 @@ Key observations:
 | SFT + Explanation | 0.047 ± 0.008 | 0.041 ± 0.008 |
 | **SEKA-FT** | **0.647 ± 0.004** | **0.615 ± 0.005** |
 
-The trend on TelecomTS is highly consistent with TeleLogs: regular ICL remains ineffective across all model sizes, the non-LLM LSTM baseline is better than raw SFT/ICL but far below SEKA-FT, and SEKA-FT achieves the best performance, improving Accuracy by 0.515 and Macro-F1 by 0.477 over the strongest competing baseline (SFT + Structured Input). On both datasets, SEKA-FT significantly outperforms SFT + Structured Input in both Accuracy and Macro-F1 (p < 0.001 for both metrics), confirming cross-dataset robustness of the structured reasoning design.
+This experiment tests whether the structured reasoning design works beyond the TeleLogs input format.
+
+The trend on TelecomTS is highly consistent with TeleLogs: regular ICL remains ineffective across all model sizes, the non-LLM LSTM baseline is slightly better than most ICL and raw SFT baselines but far below SEKA-FT, and SEKA-FT achieves the best performance, improving Accuracy by 0.515 and Macro-F1 by 0.477 over the strongest competing baseline (SFT + Structured Input). On both datasets, SEKA-FT significantly outperforms SFT + Structured Input in both Accuracy and Macro-F1 (p < 0.001 for both metrics), supporting cross-dataset robustness of the structured reasoning design. SFT + Explanation on raw numerical inputs reaches only 0.047 Accuracy, so explanations alone are not enough here either. The authors limit this claim to the 5G RAN and observability settings they evaluated.
 
 **Ranking consistency across datasets:** raw SFT and ICL are ineffective; conventional approaches such as LSTM provide only limited improvement; structured input helps but remains insufficient; the full SEKA-FT framework achieves the strongest performance. Extending this structured reasoning design to core-network, transport-network, alarm-topology, multi-domain, and real operator incident RCA is noted as an important direction for future evaluation.
 
@@ -568,7 +582,7 @@ RCA plays a critical role in modern telecom networks. This work studies the appl
 
 As future work, the authors note plans to further evaluate and extend the proposed framework in more diverse and realistic telecom RCA scenarios, including core- and transport-network faults as well as previously unseen and real operator incidents.
 
-The paper's core message, reflected throughout this repository's design, is that **reliable RCA in next-generation telecom networks requires not just powerful language models, but also principled, evidence-grounded reasoning anchored in the data and behavior of the network itself.**
+**This project's reading of the paper:** **reliable RCA in next-generation telecom networks requires not just powerful language models, but also principled, evidence-grounded reasoning anchored in the data and behavior of the network itself.**
 
 ---
 
@@ -594,4 +608,4 @@ The paper's core message, reflected throughout this repository's design, is that
 
 ## Notes
 
-This document is a detailed Markdown transcription and structuring of the attached PDF, "Large Language Models (LLMs) for Telecom Root Cause Analysis (RCA): A Structured Reasoning Framework for Evidence-Grounded Diagnosis" (Hao Zhou, Mandar Kulkarni, Hao Chen, Yan Xin, Charlie (Jianzhong) Zhang — Samsung Research America, accepted by IEEE Wireless Communications Magazine). It captures the paper's abstract, motivation, related-work progression (CoT → RAG → Agentic → RLVR), the proposed SEKA-FT framework design (canonical context structuring, CoT-enabled decision-path control, evidence- and knowledge-anchored explanations), the TeleLogs/TelecomTS case-study results, and the conclusion — together with a concrete, runnable reference implementation of the proposed architecture located in `src/`, `docs/`, `tests/`, and related supporting files in this repository.
+This document is a detailed account of the attached PDF, with some passages condensed or reworded: "Large Language Models (LLMs) for Telecom Root Cause Analysis (RCA): A Structured Reasoning Framework for Evidence-Grounded Diagnosis" (Hao Zhou, Mandar Kulkarni, Hao Chen, Yan Xin, Charlie (Jianzhong) Zhang — Samsung Research America, accepted by IEEE Wireless Communications Magazine). It captures the paper's abstract, motivation, related-work progression (CoT → RAG → Agentic → RLVR), the proposed SEKA-FT framework design (canonical context structuring, CoT-enabled decision-path control, evidence- and knowledge-anchored explanations), the TeleLogs/TelecomTS case-study results, and the conclusion. The code in this repository is a rule-based reference implementation inspired by the paper, not the authors' implementation. The authors' biographies and email addresses in the PDF are left out on purpose.

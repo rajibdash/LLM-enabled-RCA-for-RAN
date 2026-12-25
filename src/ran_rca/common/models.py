@@ -47,7 +47,7 @@ class Evidence:
     Attributes:
         source: Where the evidence came from, e.g. ``"gnb_alarm_feed"``.
         evidence_type: The kind of evidence (alarm, KPI, log, ...).
-        layer: The network layer/domain this evidence relates to.
+        layer: The main network layer/domain this evidence relates to.
         entity_id: Identifier of the affected network entity (cell, site,
             gNodeB, service, etc.).
         timestamp: When the evidence was observed.
@@ -55,6 +55,8 @@ class Evidence:
             ``{"downlink_throughput_mbps": 420.88}``.
         description: Optional human-readable description (e.g. alarm text,
             ticket note).
+        other_layers: Further layers the same record covers. A drive-test
+            row, for example, can hold radio, scheduling and handover data.
     """
 
     source: str
@@ -64,6 +66,12 @@ class Evidence:
     attributes: dict[str, Any] = field(default_factory=dict)
     layer: EvidenceLayer = EvidenceLayer.UNKNOWN
     description: str = ""
+    other_layers: tuple[EvidenceLayer, ...] = ()
+
+    @property
+    def layers(self) -> tuple[EvidenceLayer, ...]:
+        """Every layer this evidence covers, main layer first."""
+        return (self.layer, *self.other_layers)
 
     def get(self, key: str, default: Any = None) -> Any:
         """Convenience accessor into ``attributes``."""
@@ -88,8 +96,12 @@ class EvidenceGroup:
             self.window_end = evidence.timestamp
 
     def by_layer(self, layer: EvidenceLayer) -> list[Evidence]:
-        """Return the evidence observed at one network layer."""
-        return [e for e in self.evidences if e.layer == layer]
+        """Return the evidence that covers one network layer."""
+        return [e for e in self.evidences if layer in e.layers]
+
+    def covered_layers(self) -> set[EvidenceLayer]:
+        """Return every network layer that the evidence covers."""
+        return {layer for e in self.evidences for layer in e.layers}
 
     def by_type(self, evidence_type: EvidenceType) -> list[Evidence]:
         """Return the evidence of one kind, such as alarms or KPIs."""
@@ -98,8 +110,11 @@ class EvidenceGroup:
 
 @dataclass
 class RootCauseHypothesis:
-    """A candidate root cause, following the paper's hypothesis-generation
-    and evidence-grounded verification stages."""
+    """A candidate root cause with its score, evidence and check results.
+
+    The score and the ``verified`` flag are this project's additions; the
+    paper does not define them.
+    """
 
     code: str
     description: str

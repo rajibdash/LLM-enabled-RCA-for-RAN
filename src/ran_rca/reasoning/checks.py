@@ -158,9 +158,7 @@ def run_diagnostic_checks(
 
     # This shows that transport evidence exists next to other evidence, not
     # that the transport network is faulty.
-    cross_layer = len({e.layer for e in group.evidences}) > 1
-    checks["transport_check"] = cross_layer and any(
-        e.layer == EvidenceLayer.TRANSPORT for e in group.evidences
-    )
+    layers = group.covered_layers()
+    checks["transport_check"] = len(layers) > 1 and EvidenceLayer.TRANSPORT in layers
 
     return checks

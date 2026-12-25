@@ -165,7 +165,7 @@ for production use.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 105 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 117 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -324,7 +324,8 @@ the answer is M3 (excessive downtilt).
 | TeleLogs | Main benchmark: drive-test KPIs, mobility data and cell engineering parameters, each with a root-cause label |
 | TelecomTS | Second dataset: detailed KPI time series from a 5G lab testbed under live application traffic |
 | Base model | Qwen2.5-1.5B-Instruct |
-| Training | LoRA on the last four Transformer blocks, AdamW, learning rate 1e-5, 12 epochs, batch size 2 |
+| Compared with | Prompting only (1.5B, 7B and 32B models), an LSTM, and three fine-tuning variants: raw data, structured input only, and explanations only |
+| Training | LoRA on the last four Transformer blocks, AdamW, learning rate 1e-5, 12 epochs, batch size 2, sequences up to 2,048 tokens, bf16 precision |
 | Hardware | NVIDIA RTX 6000 Ada |
 | Reliability | Ten runs per result, 95% confidence intervals and paired significance tests |
 
@@ -394,6 +395,8 @@ What the results show:
   a 32B model that was only prompted.
 - **The reasoning is consistent, not just the answer.** SEKA-FT was close to perfect
   on the intermediate checks, while the other methods were weak on most of them.
+- **The checks were not tuned to the test.** They follow the original fault definitions,
+  such as speed above 40 km/h.
 - **The remaining errors make sense.** Most involve coverage and neighbor-cell faults,
   which can produce similar signal patterns.
 - **The gain holds on a second dataset, at a lower level.** Accuracy on TelecomTS is
@@ -402,7 +405,8 @@ What the results show:
 
 ### What the Paper Leaves Open
 
-The evaluation covers 5G radio and observability data only. The authors list core and
+The second dataset tests whether the method works beyond the TeleLogs format, but the
+evaluation still covers 5G radio and observability data only. The authors list core and
 transport faults, alarm topology, multi-domain faults, unseen faults and real operator
 incidents as future work.
 
@@ -584,7 +588,7 @@ The input is a JSON list of records, or an object with a `records` list. See
 | `timestamp` | Yes | ISO 8601 string or Unix time |
 | `source` | No | Where the record came from |
 | `type` | No | `alarm`, `kpi`, `log`, `topology`, `configuration`, `ticket` or `engineering_parameter`; defaults to `kpi` |
-| `layer` | No | `physical`, `mac_rlc`, `rrc`, `transport`, `core`, `configuration` or `service`; defaults to `unknown` |
+| `layer` | No | `physical`, `mac_rlc`, `rrc`, `transport`, `core`, `configuration` or `service`; defaults to `unknown`. Use a list if the record covers several |
 | `description` | No | Free text, such as alarm details |
 | Any other field | No | Kept as a telemetry attribute |
 
@@ -649,7 +653,8 @@ paper's order.
 
 **Layer** is where validation expects to find evidence for that cause. A cause can
 fire without it, but it will score lower and will not be verified, so set the
-`layer` field on your records.
+`layer` field on your records. If one record holds data from several layers, list
+them all, for example `"layer": ["physical", "mac_rlc", "rrc"]`.
 
 M8 only shows that transport evidence is present, not that the transport network is
 faulty. Treat it as a prompt to look there.
@@ -721,7 +726,8 @@ Confidence score: 0.500 (verified=False)
 ```
 
 M2 is not verified because handovers belong to the RRC layer, and the only record
-came from the MAC layer. More evidence from that layer would help settle it.
+is labeled as MAC. If the record also holds RRC data, as here, label it
+`"layer": ["mac", "rrc"]`.
 
 ### Common Questions
 
@@ -729,7 +735,7 @@ came from the MAC layer. More evidence from that layer would help settle it.
 |---|---|
 | `no root cause candidates found` | No usable records were left. Check that each has an `entity_id` and a valid `timestamp` |
 | `M0`, score 0.100 | Records were read, but no check fired. Check the attribute names and units |
-| `verified=False` | There is no evidence from the cause's own layer, or too many checks fired at once |
+| `verified=False` | No record is labeled with the cause's own layer, or too many checks fired at once |
 | Several causes with equal scores | The evidence fits more than one cause. Collect more data before deciding |
 | `Skipping unparsable ingestion record` | A record was left out; the message says why |
 | `Ignoring non-numeric` | One value could not be read as a number; the rest of the record was still used |
@@ -938,7 +944,6 @@ design goals; they have not been measured in a live network.
 
 | Issue | Effect |
 |---|---|
-| A record has a single layer, although one drive-test record can cover several | A correct cause may be left unverified because its layer looks empty |
 | `configs/llm/default.yaml` is not read by any code | It can drift from what an LLM integration will need |
 | Tests use made-up and sample data only | Real data may reveal other problems |
 
@@ -946,6 +951,7 @@ design goals; they have not been measured in a live network.
 
 | Issue | Fix |
 |---|---|
+| A record could have only one layer, so correct causes could stay unverified | `layer` also accepts a list |
 | Different cells and times were diagnosed together | Separate diagnosis for each entity and time window |
 | Unknown record types were treated as KPIs | Marked as unknown and logged |
 | Scoring penalties were fixed in the code | Set in the settings file or in Python |
@@ -960,13 +966,12 @@ design goals; they have not been measured in a live network.
 The [work items](#work-items) marked as not done are the main candidates. In rough
 order:
 
-1. Allow several layers per record
-2. Measure accuracy on TeleLogs and TelecomTS
-3. Connect an LLM through the existing prompts, keeping validation in place
-4. Replace the sample knowledge base with search over specifications and past incidents
-5. Use digital tilt and antenna height in the downtilt check
-6. Detect related events across cells, and cover core and transport faults in more depth
-7. Learn from operator feedback, and test hypotheses with simulators or network tools
+1. Measure accuracy on TeleLogs and TelecomTS
+2. Connect an LLM through the existing prompts, keeping validation in place
+3. Replace the sample knowledge base with search over specifications and past incidents
+4. Use digital tilt and antenna height in the downtilt check
+5. Detect related events across cells, and cover core and transport faults in more depth
+6. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -1023,6 +1028,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification
+    ├── test_multi_layer.py       # Records that cover several network layers
     ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
     ├── test_training_and_evaluation.py  # Training examples and metrics
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors

@@ -2,13 +2,16 @@
 #
 # This file is a placeholder/reference configuration for wiring a real LLM
 # backend into src/ran_rca/prompts and src/ran_rca/reasoning in place of (or alongside) the
-# rule-based ReasoningEngine. It mirrors the model/training settings
-# reported in the paper's case study (Section 5.1 of docs/paper/AI-ML-or-LLM-RCA.md).
+# rule-based ReasoningEngine. No code reads it yet.
+#
+# The model name and the "fine_tuning" section come from the paper's case study
+# (Section 5.1 of docs/paper/AI-ML-or-LLM-RCA.md). The other values, such as the
+# temperature and the retrieval settings, are this project's own placeholders.
 
 model:
   name: "Qwen2.5-1.5B-Instruct"
   provider: "local"           # e.g. "local", "openai", "azure", "bedrock"
-  temperature: 0.1
+  temperature: 0.1             # placeholder, not from the paper
   max_tokens: 1024
   top_p: 0.9
 
