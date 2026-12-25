@@ -12,9 +12,10 @@ from datetime import timedelta
 from typing import Any
 
 from ran_rca.correlation.correlator import DEFAULT_TIME_WINDOW
+from ran_rca.llm.engine import LLMReasoningEngine, Model
 from ran_rca.reasoning.checks import DiagnosticThresholds
 from ran_rca.reasoning.engine import ReasoningEngine
-from ran_rca.retrieval.documents import KnowledgeDocument
+from ran_rca.retrieval.documents import KnowledgeDocument, load_folder
 from ran_rca.retrieval.retriever import KnowledgeBase
 from ran_rca.validation.validator import ScoringSettings
 
@@ -29,12 +30,22 @@ class PipelineConfig:
     ordered: bool = False
     knowledge: list[KnowledgeDocument] = field(default_factory=list)
 
-    def build_engine(self) -> ReasoningEngine:
-        """Create an engine with these settings. Extra knowledge is added to
-        the built-in documents, or replaces those with the same ID."""
+    def build_engine(
+        self, knowledge_folder: str | None = None, model: Model | None = None
+    ) -> ReasoningEngine:
+        """Create an engine with these settings.
+
+        Extra knowledge is added to the built-in documents, or replaces those
+        with the same ID. ``knowledge_folder`` adds the text files of a
+        folder, and ``model`` adds a language model's opinion.
+        """
         knowledge_base = KnowledgeBase()
         for document in self.knowledge:
             knowledge_base.add(document)
+        for document in load_folder(knowledge_folder) if knowledge_folder else []:
+            knowledge_base.add(document)
+        if model is not None:
+            return LLMReasoningEngine(model, knowledge_base, self.thresholds, self.ordered)
         return ReasoningEngine(knowledge_base, self.thresholds, self.ordered)
 
 

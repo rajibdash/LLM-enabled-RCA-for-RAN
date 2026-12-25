@@ -26,6 +26,7 @@ dev = [
 
 [project.scripts]
 rca-pipeline = "ran_rca.api.cli:main"
+rca-evaluate = "ran_rca.api.evaluate_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

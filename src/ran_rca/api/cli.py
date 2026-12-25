@@ -10,21 +10,79 @@ from typing import Any
 from ran_rca.api.config import PipelineConfig, load_config
 from ran_rca.api.pipeline import run_incidents, run_pipeline
 from ran_rca.common.models import RCAResult
+from ran_rca.llm.client import ChatClient, load_llm_settings
+from ran_rca.reasoning.engine import ReasoningEngine
 
 
 def _load_records(path: str) -> list[dict[str, Any]]:
-    """Read raw records from a JSON file.
+    """Read raw records from a file, or from standard input if ``path`` is ``-``.
 
-    Accepts either a list of records or an object with a ``records`` list.
-    Raises ``ValueError`` for anything else.
+    Accepts a list of records, an object with a ``records`` list, or JSON
+    Lines with one record per line. Raises ``ValueError`` for anything else.
     """
-    with open(path, encoding="utf-8") as handle:
-        data = json.load(handle)
+    if path == "-":
+        text = sys.stdin.read()
+    else:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        lines = [line for line in text.splitlines() if line.strip()]
+        try:
+            data = [json.loads(line) for line in lines]
+        except ValueError:
+            data = []
+        # Report the first error if this is not JSON Lines either.
+        if len(data) < 2 or not all(isinstance(item, dict) for item in data):
+            raise
+    if isinstance(data, dict) and "entity_id" in data:
+        data = [data]
     if isinstance(data, dict):
         data = data.get("records")
     if not isinstance(data, list):
         raise ValueError("expected a list of records, or an object with a 'records' list")
     return data
+
+
+def add_engine_options(parser: argparse.ArgumentParser) -> None:
+    """Add the options that control how causes are found."""
+    parser.add_argument(
+        "--ordered",
+        action="store_true",
+        help="Follow the paper's decision path: run the checks in order and "
+        "stop at the first positive one.",
+    )
+    parser.add_argument("--config", help="Path to a YAML settings file, such as configs/pipeline.yaml.")
+    parser.add_argument(
+        "--knowledge", metavar="FOLDER", help="Search the .md and .txt files in this folder for each cause."
+    )
+    parser.add_argument(
+        "--llm-config",
+        metavar="FILE",
+        help="Also ask the language model described in this YAML file, such as "
+        "configs/llm/default.yaml. The evidence is sent to its base_url.",
+    )
+
+
+def read_engine_options(
+    parser: argparse.ArgumentParser, args: argparse.Namespace
+) -> tuple[PipelineConfig, ReasoningEngine]:
+    """Create the settings and engine from the options above. Problems with
+    the user's files are shown as a short message, not a traceback."""
+    try:
+        config = load_config(args.config) if args.config else PipelineConfig()
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot use settings file {args.config}: {exc}")
+    try:
+        model = ChatClient(load_llm_settings(args.llm_config)) if args.llm_config else None
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot use model file {args.llm_config}: {exc}")
+    config.ordered = config.ordered or args.ordered
+    try:
+        return config, config.build_engine(args.knowledge, model)
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot use knowledge folder: {exc}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "input",
         help="Path to a JSON file containing a list of raw telemetry records "
-        "(or an object with a 'records' key).",
+        "(or an object with a 'records' key), a JSON Lines file, or - for standard input.",
     )
     parser.add_argument(
         "--incident-id",
@@ -48,32 +106,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Identifier to attach to the resulting RCAResult.",
     )
     parser.add_argument(
-        "--ordered",
-        action="store_true",
-        help="Follow the paper's decision path: run the checks in order and "
-        "stop at the first positive one.",
-    )
-    parser.add_argument(
         "--combine",
         action="store_true",
         help="Treat all records as one incident instead of separating them by entity and time.",
     )
-    parser.add_argument("--config", help="Path to a YAML settings file, such as configs/pipeline.yaml.")
+    add_engine_options(parser)
     parser.add_argument("--json", action="store_true", help="Print the result as JSON.")
     args = parser.parse_args(argv)
 
-    # Report problems with the user's files as a short message, not a traceback.
-    try:
-        config = load_config(args.config) if args.config else PipelineConfig()
-    except (OSError, ValueError) as exc:
-        parser.error(f"cannot use settings file {args.config}: {exc}")
+    config, engine = read_engine_options(parser, args)
     try:
         records = _load_records(args.input)
     except (OSError, ValueError) as exc:
         parser.error(f"cannot read {args.input}: {exc}")
 
-    config.ordered = config.ordered or args.ordered
-    engine = config.build_engine()
     if args.combine:
         results = [run_pipeline(records, args.incident_id, engine, config.scoring)]
     else:

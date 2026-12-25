@@ -2,7 +2,9 @@
 """Knowledge documents and the small built-in sample set."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass
@@ -13,6 +15,38 @@ class KnowledgeDocument:
     title: str
     text: str
     tags: list[str] = field(default_factory=list)
+    #: File the text came from; empty for built-in and settings entries.
+    source: str = ""
+
+
+def load_folder(folder: str, passage_chars: int = 1200) -> list[KnowledgeDocument]:
+    """Read every ``.md`` and ``.txt`` file below a folder as passages.
+
+    Files are split at blank lines into passages of about ``passage_chars``
+    characters, so a search returns the relevant part of a long document.
+    Raises ``ValueError`` if there is nothing to read.
+    """
+    root = Path(folder)
+    if not root.is_dir():
+        raise ValueError(f"{folder} is not a folder")
+    documents = []
+    for path in sorted(root.rglob("*")):
+        if path.suffix.lower() not in {".md", ".txt"} or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        passages = [""]
+        for paragraph in filter(None, map(str.strip, re.split(r"\n\s*\n", text))):
+            if passages[-1] and len(passages[-1]) + len(paragraph) > passage_chars:
+                passages.append("")
+            passages[-1] = f"{passages[-1]}\n\n{paragraph}".strip()
+        source = path.relative_to(root).as_posix()
+        for number, passage in enumerate(filter(None, passages), start=1):
+            # The first line, usually a heading, serves as the title.
+            title = passage.splitlines()[0].lstrip("# ")[:80]
+            documents.append(KnowledgeDocument(f"{source}#{number}", title, passage, source=source))
+    if not documents:
+        raise ValueError(f"{folder} contains no .md or .txt text")
+    return documents
 
 
 def default_documents() -> list[KnowledgeDocument]:

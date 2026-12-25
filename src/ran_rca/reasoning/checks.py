@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from ran_rca.common.models import EvidenceGroup, EvidenceLayer
+from ran_rca.common.models import Evidence, EvidenceGroup, EvidenceLayer
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,7 @@ class DiagnosticThresholds:
     low_rb_count: float = 160.0
     frequent_handover_count: int = 3
     overshoot_distance_km: float = 1.0
+    #: Compared with mechanical plus digital tilt.
     aggressive_downtilt_deg: float = 20.0
 
 
@@ -110,6 +111,28 @@ def _has_faster_neighbor(group: EvidenceGroup) -> bool:
     return False
 
 
+def _total_downtilt(group: EvidenceGroup) -> float:
+    """Return the steepest total antenna downtilt in degrees, or 0 if unknown.
+
+    The antenna points down by its mechanical tilt plus its digital
+    (electrical) tilt. They can be recorded separately, so the values are
+    collected per entity before they are added.
+    """
+    by_entity: dict[str, list[Evidence]] = {}
+    for evidence in group.evidences:
+        by_entity.setdefault(evidence.entity_id, []).append(evidence)
+    totals = [0.0]
+    for entity_id, evidences in by_entity.items():
+        single = EvidenceGroup(entity_id=entity_id, evidences=evidences)
+        total = 0.0
+        for key in ("mechanical_downtilt_deg", "digital_tilt_deg"):
+            # Exports may use a number such as 255 for "default". That is not
+            # an angle, so it must not be added.
+            total += max((v for v in _numeric_values(single, key) if abs(v) <= 90), default=0.0)
+        totals.append(total)
+    return max(totals)
+
+
 def describe_symptom(
     group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
 ) -> str:
@@ -150,8 +173,7 @@ def run_diagnostic_checks(
     distances = _numeric_values(group, "ue_distance_km")
     checks["distance_check"] = bool(distances) and max(distances) > thresholds.overshoot_distance_km
 
-    downtilts = _numeric_values(group, "mechanical_downtilt_deg")
-    checks["downtilt_check"] = bool(downtilts) and max(downtilts) > thresholds.aggressive_downtilt_deg
+    checks["downtilt_check"] = _total_downtilt(group) > thresholds.aggressive_downtilt_deg
 
     checks["interference_check"] = _has_pci_collision(group)
     checks["neighbor_check"] = _has_faster_neighbor(group)

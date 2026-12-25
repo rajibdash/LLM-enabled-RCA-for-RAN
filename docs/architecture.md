@@ -32,6 +32,7 @@ flowchart TD
     ING -->|Evidence| COR[src/ran_rca/correlation]
     COR -->|EvidenceGroup| REAS[src/ran_rca/reasoning]
     KB[src/ran_rca/retrieval<br/>KnowledgeBase] --> REAS
+    LLM[src/ran_rca/llm<br/>optional model] -.-> REAS
     REAS -->|RootCauseHypothesis list| VAL[src/ran_rca/validation]
     VAL -->|verified & scored| API[src/ran_rca/api<br/>pipeline / CLI]
     PR[src/ran_rca/prompts] -. prompt templates .-> REAS
@@ -65,7 +66,7 @@ fields by skipping unparsable records rather than failing the whole batch.
 ### `src/ran_rca/correlation`
 
 Groups `Evidence` by network entity and time window (`correlate_by_entity`),
-merges related groups (`merge_groups`, e.g. serving + neighbor cells), and
+finds incidents of connected entities (`connected_to`, in `api/pipeline.py`), merges related groups (`merge_groups`, e.g. serving + neighbor cells), and
 can identify cross-layer evidence groups (`find_cross_layer_groups`) — the
 multi-layer correlation emphasized throughout the design document
 (Section 7.2) as the key differentiator from isolated symptom analysis.
@@ -77,17 +78,16 @@ seed set of domain-knowledge documents (coverage/downtilt, mobility/
 handover, scheduling, interference, transport). This stands in for the
 retrieval-augmented-generation (RAG) grounding described in Section 3.2,
 giving the reasoning engine concrete, citable supporting text for each
-hypothesis rather than an unsupported LLM assertion.
+hypothesis rather than an unsupported LLM assertion. `load_folder` adds passages from
+the user's own text files, and `search` ranks them by keyword (BM25).
 
 ### `src/ran_rca/prompts`
 
 Prompt templates that render an `EvidenceGroup` into the canonical,
 structured-context format described in Section 4.1 (Bottleneck Snapshot /
 UE Global State / Trajectory-Level Events style blocks), plus helpers to
-turn a `RootCauseHypothesis` into an explainable narrative. These templates
-are what you would send to an actual LLM API in a full deployment; the
-rest of the pipeline works identically whether the "reasoning" step is a
-rule engine (as implemented here) or a real LLM call.
+turn a `RootCauseHypothesis` into an explainable narrative. The optional
+language model step builds its prompt from the same blocks.
 
 ### `src/ran_rca/reasoning`
 
@@ -102,7 +102,18 @@ The `ReasoningEngine`:
    (`generate_hypotheses`), grounding each in supporting knowledge-base
    documents, with a safe fallback "undetermined cause" hypothesis when no
    check fires.
-3. Ranks hypotheses by score and supporting-evidence count (`rank`).
+3. Adds causes that are only mentioned in alarm, log or ticket text
+   (`find_text_hints`) with a low score. They are never verified.
+4. Ranks hypotheses by score, then a language model's choice if there is one, then
+   supporting-evidence count (`rank`).
+
+### `src/ran_rca/llm`
+
+Optional. `LLMReasoningEngine` extends the `ReasoningEngine`: the rules create the
+candidates, then a model picks one cause. The choice breaks ties between equally scored
+causes but does not change their scores, and a cause without a positive check is never
+verified. If the model fails, the rule-based result is used. `ChatClient` sends the
+question to an OpenAI-style chat API using only the standard library.
 
 ### `src/ran_rca/validation`
 
@@ -130,7 +141,8 @@ prepares data only; no model is trained here.
 
 The measures used in the paper's case study: accuracy, macro-F1, accuracy per
 cause, decision-path consistency, 95% confidence intervals, the exact McNemar and
-paired permutation tests, and Holm–Bonferroni correction.
+paired permutation tests, and Holm–Bonferroni correction. `benchmark.py` applies accuracy
+and macro-F1 to labeled cases and is used by the `rca-evaluate` command.
 
 ### Incidents and settings
 

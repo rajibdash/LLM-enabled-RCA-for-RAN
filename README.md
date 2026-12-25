@@ -14,6 +14,7 @@ Communications Magazine).
 ## Contents
 
 - **About**
+  - [How the Project Began](#how-the-project-began)
   - [Overview](#overview)
   - [Background and Key Terms](#background-and-key-terms)
   - [Objective, Purpose and Vision](#objective-purpose-and-vision)
@@ -28,6 +29,7 @@ Communications Magazine).
     - [Experiments](#experiments)
     - [Results](#results)
     - [What the Paper Leaves Open](#what-the-paper-leaves-open)
+    - [The Paper's Conclusion](#the-papers-conclusion)
   - [From the Paper to the Code](#from-the-paper-to-the-code)
   - [How It Works](#how-it-works)
     - [Worked Example](#worked-example)
@@ -38,6 +40,8 @@ Communications Magazine).
   - [Diagnostic Checks](#diagnostic-checks)
   - [Understanding the Output](#understanding-the-output)
     - [Common Questions](#common-questions)
+  - [Using a Language Model](#using-a-language-model)
+  - [Measuring Accuracy](#measuring-accuracy)
   - [Extending the Pipeline](#extending-the-pipeline)
   - [Docker](#docker)
   - [Building the Package](#building-the-package)
@@ -48,6 +52,7 @@ Communications Magazine).
   - [Limitations](#limitations)
   - [Technical Debt](#technical-debt)
   - [Future Improvements](#future-improvements)
+  - [Conclusion](#conclusion)
 - **Reference**
   - [Repository Structure](#repository-structure)
   - [Development](#development)
@@ -56,6 +61,25 @@ Communications Magazine).
   - [Disclaimer](#disclaimer)
   - [Authors and Credits](#authors-and-credits)
   - [License](#license)
+
+## How the Project Began
+
+The project started on 4 September 2026 with one document: notes on a newly published
+paper about using large language models (LLMs) to find the causes of telecom faults. The
+paper argues that a model is only useful for this if its reasoning follows the evidence
+step by step. This repository grew from those notes into working code that applies the
+idea.
+
+| Date | Milestone |
+|---|---|
+| 4 Sep 2026 | Repository created, with the paper and first notes |
+| 1 Oct 2026 | First working pipeline: ingestion, correlation, reasoning and validation, with tests |
+| Oct 2026 | README and paper notes revised |
+| 25 Dec 2026 | Rebuilt as the `ran_rca` package, with CI, Docker images, all of the paper's figures and the paper's decision path |
+| 25 Dec 2026 | Several layers per record, optional language model, document search and accuracy measurement |
+
+The rest of this page follows the same order: the idea, the paper behind it, how the code
+applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
 
 ## Overview
 
@@ -74,10 +98,10 @@ RCA.
 
 | Question | Answer |
 |---|---|
-| What goes in? | A JSON file of network records for one incident |
+| What goes in? | Network records in JSON, from a file or another program |
 | What happens? | The records are cleaned, combined, tested against known fault patterns and scored |
 | What comes out? | A ranked list of likely causes, each with its checks, evidence and a score |
-| Does it use an LLM today? | No. It uses fixed rules, and is structured so that an LLM can be added |
+| Does it use an LLM? | Only if you connect one. By default it uses fixed rules |
 | Who decides what to do? | The network operator |
 
 ## Background and Key Terms
@@ -124,8 +148,8 @@ final decision. The aim is to assist network engineers, not to replace them.
 ## Current Status
 
 This is an early reference implementation (version 0.1.0), suitable for learning and
-prototyping. The rule-based pipeline is complete and tested. The LLM part is prepared
-but not built, and nothing has been tested on live network data, so it is not ready
+prototyping. The rule-based pipeline is complete and tested. A language model can be
+connected, but this has only been tested with a stand-in, not a real model. Nothing has been tested on live network data, so it is not ready
 for production use.
 
 ### Work Items
@@ -143,34 +167,37 @@ for production use.
 | Validation and scoring | ✅ Done | Penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
-| Knowledge base | 🟡 Partly done | Seven built-in entries plus your own; no search over specifications or manuals |
-| Downtilt check (M3) | 🟡 Partly done | Mechanical tilt only; digital tilt and height are not used |
-| Analysis of alarm, log and ticket text | ❌ Not done | The text is stored but not interpreted |
-| Live data feeds | ❌ Not done | Input is a file |
+| Knowledge base | ✅ Done | Seven built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
+| Downtilt check (M3) | 🟡 Partly done | Adds mechanical and digital tilt. Antenna height is not used, because that also needs the beam width |
+| Links between connected cells | ✅ Done | Uses connections you supply; it does not discover them |
+| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases; it does not understand free text |
+| Live data feeds | 🟡 Partly done | Records can be piped in, but each run ends with its input |
 
 **LLM and the paper's experiments**
 
 | Work item | Status | Notes |
 |---|---|---|
-| Prompts with the paper's evidence blocks | ✅ Done | Not used by the pipeline itself |
+| Prompts with the paper's evidence blocks | ✅ Done | Used when a language model is connected |
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
-| LLM connected to the pipeline | ❌ Not done | [`default.yaml`](configs/llm/default.yaml) is an example and is not loaded |
-| SEKA-FT model training | ❌ Not done | Needs the datasets and a GPU |
-| Evaluation on TeleLogs and TelecomTS | ❌ Not done | The accuracy of this code is unknown |
-| Baselines from the paper | ❌ Not done | |
+| LLM connected to the pipeline | 🟡 Partly done | Works with a stand-in server in the tests; not yet tried with a real model |
+| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate` |
+| SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
+| Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
+| Evaluation on TelecomTS | ❌ Not done | [Open data](https://huggingface.co/datasets/AliMaatouk/TelecomTS), but its faults, such as jamming, do not appear to match causes M1 to M8 |
+| Baselines from the paper | ❌ Not done | Need the same data and models |
 | Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
 
 **Project**
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 117 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 176 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
 | Paper summary with all figures | ✅ Done | |
-| Publishing to PyPI or a container registry | ❌ Not done | Build locally for now |
+| Publishing to PyPI or a container registry | ❌ Not done | Needs the owner's accounts; build locally for now |
 
 ## The Research Paper
 
@@ -410,6 +437,13 @@ evaluation still covers 5G radio and observability data only. The authors list c
 transport faults, alarm topology, multi-domain faults, unseen faults and real operator
 incidents as future work.
 
+### The Paper's Conclusion
+
+The authors conclude that telecom RCA works better when the model's reasoning is tied to
+network evidence and a clear decision path. On both datasets, SEKA-FT improved accuracy
+and consistency over ordinary fine-tuning and prompting. For them, this shows that how the
+reasoning is structured matters for reliable LLM-based RCA in future networks.
+
 ## From the Paper to the Code
 
 This repository applies the paper's ideas as ordinary code, without training a model:
@@ -436,9 +470,10 @@ model. This table goes through the paper item by item:
 | Two-step explanation (Fig. 3) | Included | `build_two_step_explanation` |
 | Training example format | Included | [`examples.py`](src/ran_rca/training/examples.py) |
 | Accuracy, macro-F1, consistency and significance tests | Included | [`metrics.py`](src/ran_rca/evaluation/metrics.py) |
+| Prompting a language model | Included, optional | [`llm`](src/ran_rca/llm/); a general connection, not the paper's trained model |
 | Training settings | Recorded only | [`default.yaml`](configs/llm/default.yaml) |
-| Downtilt refinement (M3) | Simplified | Uses mechanical downtilt only; the paper also considers digital tilt and height, but gives no limits |
-| Knowledge grounding | Simplified | Small built-in knowledge base |
+| Downtilt refinement (M3) | Simplified | Adds mechanical and digital tilt; the paper also considers height, but gives no limits |
+| Knowledge grounding | Simplified | Small built-in knowledge base and keyword search over your own files |
 | M8 | Own definition | The paper counts an eighth candidate but does not describe it; here it means a transport bottleneck |
 | Fine-tuned model, baselines and reported scores | Not included | Need the datasets, model training and a GPU |
 | Agents, tool use, RLVR and image input | Not included | Reviewed in the paper, but not part of SEKA-FT |
@@ -453,6 +488,7 @@ flowchart LR
     I --> C[Correlation]
     C --> R[Reasoning]
     K[Knowledge base] --> R
+    M[Language model, optional] -.-> R
     R --> V[Validation]
     V --> O[Ranked diagnosis]
     O --> H[Operator review]
@@ -461,9 +497,9 @@ flowchart LR
 | Stage | Module | What it does |
 |---|---|---|
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
-| Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. |
-| Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs eight yes/no checks on the evidence and creates one candidate cause for each check that fires. After validation, it ranks the candidates by score. |
+| Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. Incidents of connected entities refer to each other. |
+| Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport, and in your own documents if you supply a folder. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs eight yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -540,7 +576,15 @@ rca-pipeline path/to/evidence.json --incident-id my-incident
 | `--ordered` | Follow the [paper's decision path](#the-decision-path): the first positive check settles the cause. By default every check runs and several causes can compete |
 | `--combine` | Treat all records as one incident instead of separating them by entity and time |
 | `--config FILE` | Use a settings file, such as [`pipeline.yaml`](configs/pipeline.yaml) |
+| `--knowledge FOLDER` | Search your own `.md` and `.txt` files, such as site guides or past incident reports, and list the matching passages for each cause |
+| `--llm-config FILE` | Also ask a [language model](#using-a-language-model) |
 | `--json` | Print the result as JSON for use in other tools |
+
+Use `-` as the file name to read from another program:
+
+```bash
+cat evidence.jsonl | rca-pipeline -
+```
 
 To run from a checkout without installing the package, use
 `./scripts/run_pipeline.sh`. It takes the same arguments, and runs the bundled
@@ -579,7 +623,8 @@ of results.
 
 ## Input Format
 
-The input is a JSON list of records, or an object with a `records` list. See
+The input is a JSON list of records, an object with a `records` list, or JSON Lines with
+one record per line. See
 [sample_incident.json](tests/fixtures/sample_incident.json) for a full example.
 
 | Field | Required | Description |
@@ -599,6 +644,9 @@ The input is a JSON list of records, or an object with a `records` list. See
 - Records of type `configuration`, `topology` and `engineering_parameter` describe
   settings that stay in force. The latest value is used for every later incident of
   that entity.
+- If a record names other entities in `connected_to`, such as
+  `"connected_to": ["link-7"]`, incidents of those entities at about the same time are
+  listed as related. They are still diagnosed separately.
 - If records from different entities belong together, such as a cell and the transport
   link behind it, use `--combine` to diagnose them as one incident.
 
@@ -609,7 +657,7 @@ data does not fire:
 |---|---|---|
 | `scheduled_rbs` | Resource blocks | M1 |
 | `handover_count` | Count | M2 |
-| `mechanical_downtilt_deg` | Degrees | M3 |
+| `mechanical_downtilt_deg`, `digital_tilt_deg` | Degrees | M3, added together. Values above 90, such as 255 for "default", are ignored |
 | `ue_speed_kmh` | km/h | M4 |
 | `serving_pci`, `neighbor_pcis` | Number, list of numbers | M5 |
 | `pci_mod_collision` | `true` or `false` | M5, if the PCIs are not available |
@@ -644,7 +692,7 @@ paper's order.
 |---|---|---|---|---|
 | M1 | Insufficient scheduled resource blocks | Average `scheduled_rbs` is below 160 | The UE gets too little radio capacity, for example during congestion | MAC/RLC |
 | M2 | Frequent handovers | `handover_count` is 3 or more | Each cell change can briefly interrupt data | RRC |
-| M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` is above 20 | The signal is weak at the cell edge | Physical |
+| M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` plus `digital_tilt_deg` is above 20 | The signal is weak at the cell edge | Physical |
 | M4 | Excessive UE speed | `ue_speed_kmh` is above 40 | Fast movement makes the radio link less stable | MAC/RLC |
 | M5 | PCI collision interference | A neighbor has the same PCI mod 30, or `pci_mod_collision` is `true` | A neighbor cell interferes with the serving cell | Physical |
 | M6 | Serving-cell coverage overshoot | `ue_distance_km` is above 1.0 | The UE is served by a cell that is too far away | Physical |
@@ -655,6 +703,12 @@ paper's order.
 fire without it, but it will score lower and will not be verified, so set the
 `layer` field on your records. If one record holds data from several layers, list
 them all, for example `"layer": ["physical", "mac_rlc", "rrc"]`.
+
+**Causes found in text.** The `description` of a record is searched for phrases such as
+"ping-pong", "PCI collision" or "backhaul congestion". If a check already fired, the
+mention is added as supporting evidence. If not, the cause is listed with a score of at
+most 0.1 and is never verified. Phrases after "no" or "not" are skipped. With `--ordered`,
+text does not add causes.
 
 M8 only shows that transport evidence is present, not that the transport network is
 faulty. Treat it as a prompt to look there.
@@ -740,6 +794,55 @@ is labeled as MAC. If the record also holds RRC data, as here, label it
 | `Skipping unparsable ingestion record` | A record was left out; the message says why |
 | `Ignoring non-numeric` | One value could not be read as a number; the rest of the record was still used |
 
+## Using a Language Model
+
+You can connect any model server that offers an OpenAI-style chat API, such as vLLM or
+Ollama. Set its address and model name in a copy of
+[`default.yaml`](configs/llm/default.yaml), then run:
+
+```bash
+rca-pipeline path/to/evidence.json --llm-config my-model.yaml
+```
+
+> **Your data is sent to that server.** The default address is your own machine. Before
+> using a hosted service, check that you may share the evidence with it.
+
+The model sees the evidence blocks, the check results, matching knowledge and the possible
+causes. It then picks one, and the rules keep control:
+
+| The model picks | What happens |
+|---|---|
+| A cause that a check supports | Its reason is added as evidence. If several causes have the same score, this one comes first |
+| A cause that no check supports | It is listed with a score of at most 0.1 and is never verified |
+| Nothing usable, or the server fails | A warning is logged and the rule-based result is used |
+
+With `--ordered`, the model is asked only when the four ordered checks leave the cause
+open, and only about the causes that remain.
+
+If the server needs a key, put it in an environment variable and give the variable's name
+as `api_key_env`. Do not write the key in the file.
+
+## Measuring Accuracy
+
+If you have cases with known causes, `rca-evaluate` shows how often the pipeline is right.
+Put one case on each line, with the cause as `label`:
+
+```text
+{"id": "case-1", "label": "M4", "records": [{"entity_id": "cell-1", "timestamp": 0, "layer": "mac", "ue_speed_kmh": 95}]}
+```
+
+```bash
+rca-evaluate tests/fixtures/labeled_cases.jsonl
+```
+
+It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It accepts
+`--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
+rules with and without a language model.
+
+The bundled file has eight made-up cases, each with one obvious fault. The pipeline gets
+all of them right, but this only shows that the command works. **It says nothing about
+accuracy on real faults.**
+
 ## Extending the Pipeline
 
 **Change the settings without code.** Copy [`pipeline.yaml`](configs/pipeline.yaml),
@@ -789,12 +892,9 @@ print(run_pipeline(records, engine=engine).explain())
 [`checks.py`](src/ran_rca/reasoning/checks.py), and its root cause to
 `CHECK_TO_CAUSE` in [`causes.py`](src/ran_rca/reasoning/causes.py).
 
-**Connect an LLM.** `build_hypothesis_prompt` in
-[`templates.py`](src/ran_rca/prompts/templates.py) turns correlated evidence and a
-list of candidate causes into a prompt. Send it to your model, convert the answer
-into `RootCauseHypothesis` objects, and keep the validation stage. Validation
-relies on each hypothesis's `checks`, so fill those in from
-`run_diagnostic_checks`.
+**Use another kind of model.** Pass any object with a `complete(system, user)` method that
+returns text to `LLMReasoningEngine` in [`engine.py`](src/ran_rca/llm/engine.py), and use
+that as the `engine`.
 
 **Prepare training data.** `build_training_example` creates examples in the paper's
 format, and `write_jsonl` saves them:
@@ -911,6 +1011,7 @@ design goals; they have not been measured in a live network.
 | Gives repeatable results that are easy to explain | Finds only the causes it has rules for |
 | Runs locally without a GPU, a model or an external service | Lacks the flexible reasoning an LLM could add |
 | Is small enough to read and change quickly | Is not built for large volumes or live data feeds |
+| Can add a language model without giving it the final word | The language model step has not been tried with a real model |
 | Accepts alarms, KPIs, logs and other records in one format | Needs data mapped to its expected field names first |
 | Says when it cannot identify a cause | Uses example thresholds that need tuning for each network |
 
@@ -923,19 +1024,21 @@ design goals; they have not been measured in a live network.
 | Yes/no checks | Easy to read and audit | A value just under a threshold counts the same as a normal one |
 | Simple scoring penalties | Easy to follow by hand and to change | Not calibrated, so scores are not probabilities |
 | In-memory knowledge base | No database to set up; entries can come from the settings file | Does not scale to large document collections |
-| Separate diagnosis per entity and time | Unrelated faults stay apart | Links between entities are missed unless you use `--combine` |
+| Separate diagnosis per entity and time | Unrelated faults stay apart | Links between entities are only found if you supply the connections |
 | Operator makes the final decision | Safer, and builds trust | No automatic repair |
 
 ## Limitations
 
 - It can only find the causes listed under [Diagnostic Checks](#diagnostic-checks).
-- The built-in knowledge base is a small sample. It does not search 3GPP
-  specifications, vendor manuals or past incidents.
+- The built-in knowledge base is a small sample. It can search text files you supply, by
+  keyword only. It does not read PDFs, and no 3GPP specifications or manuals are included.
 - Knowledge base entries explain a cause but do not affect its score.
-- Alarm text, log messages and ticket notes are stored but not analyzed. Only the
-  numeric and true/false fields listed under Diagnostic Checks are used.
-- It reads files, not a continuous feed.
-- It does not detect by itself that events in different cells are related.
+- Alarm, log and ticket text is only searched for known English phrases. Other wording,
+  and a denial after the phrase ("ping-pong was not seen"), is misread.
+- A language model can give different answers to the same evidence, and its stated reason
+  is not checked for accuracy.
+- It handles one batch of input per run, not a continuous feed.
+- It does not discover by itself which cells are connected.
 - Its accuracy has not been measured on real or benchmark data.
 
 ## Technical Debt
@@ -944,13 +1047,15 @@ design goals; they have not been measured in a live network.
 
 | Issue | Effect |
 |---|---|
-| `configs/llm/default.yaml` is not read by any code | It can drift from what an LLM integration will need |
+| The language model step is tested only with stand-ins | A real model may answer in unexpected ways |
 | Tests use made-up and sample data only | Real data may reveal other problems |
 
 **Recently fixed**
 
 | Issue | Fix |
 |---|---|
+| The language model settings file was not read by any code | Used by `--llm-config` |
+| Digital tilt was ignored | Added to mechanical tilt |
 | A record could have only one layer, so correct causes could stay unverified | `layer` also accepts a list |
 | Different cells and times were diagnosed together | Separate diagnosis for each entity and time window |
 | Unknown record types were treated as KPIs | Marked as unknown and logged |
@@ -966,14 +1071,33 @@ design goals; they have not been measured in a live network.
 The [work items](#work-items) marked as not done are the main candidates. In rough
 order:
 
-1. Measure accuracy on TeleLogs and TelecomTS
-2. Connect an LLM through the existing prompts, keeping validation in place
-3. Replace the sample knowledge base with search over specifications and past incidents
-4. Use digital tilt and antenna height in the downtilt check
-5. Detect related events across cells, and cover core and transport faults in more depth
-6. Learn from operator feedback, and test hypotheses with simulators or network tools
+1. Convert TeleLogs to the case format and measure accuracy on it
+2. Try the language model step with a real model, and compare it with the rules
+3. Tune the thresholds with the results
+4. Train a model with the SEKA-FT method
+5. Run continuously on a live data feed
+6. Cover core and transport faults in more depth
+7. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
+
+## Conclusion
+
+The project began with a paper's claim: an LLM can help find network faults only if its
+reasoning is tied to evidence. The repository now shows that idea as working code.
+
+- **What it achieves:** raw records become a ranked list of causes. Each cause shows the
+  checks and evidence behind it, and nothing is verified without a measurement. A language
+  model can take part, but the rules check its choice.
+- **What it does not show yet:** how accurate it is. It has not been measured on real or
+  benchmark data, the language model step has not met a real model, and SEKA-FT has not
+  been trained here. The paper's strong results belong to the paper's model, not to this
+  code.
+- **What comes next:** measuring accuracy on TeleLogs. That result should decide whether
+  better rules, a language model or a trained model is the best next step.
+
+Until then, use it to learn, experiment and build on, with an engineer making the final
+decision.
 
 ## Repository Structure
 
@@ -989,7 +1113,7 @@ LLM-enabled-RCA-for-RAN/
 ├── requirements.txt
 ├── configs/
 │   ├── pipeline.yaml             # Pipeline settings with their default values
-│   └── llm/default.yaml          # Example LLM configuration (not loaded)
+│   └── llm/default.yaml          # Language model connection; paper's training settings
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
@@ -1014,14 +1138,21 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
+│       │   ├── text_hints.py     # Mentions of causes in alarm and ticket text
 │       │   └── engine.py         # Candidate generation and ranking
+│       ├── llm/                  # Optional language model step
+│       │   ├── client.py         # Talks to an OpenAI-style chat API
+│       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       ├── training/             # Training examples in the paper's format
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
+│       │   ├── metrics.py        # The measures
+│       │   └── benchmark.py      # Runs them on labeled cases
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── config.py         # Reads the settings file
 │           ├── pipeline.py       # run_pipeline() and run_incidents()
-│           └── cli.py            # rca-pipeline command
+│           ├── cli.py            # rca-pipeline command
+│           └── evaluate_cli.py   # rca-evaluate command
 └── tests/
     ├── fixtures/                 # Sample evidence data
     ├── test_ingestion.py         # Data ingestion
@@ -1033,6 +1164,9 @@ LLM-enabled-RCA-for-RAN/
     ├── test_training_and_evaluation.py  # Training examples and metrics
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
+    ├── test_llm.py               # Language model step, with stand-in models
+    ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
+    ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
 ```
@@ -1087,5 +1221,5 @@ The code is licensed under the [GNU General Public License v3.0](LICENSE). You m
 use, change and share it, including commercially. If you distribute it or a modified
 version, you must provide the source code under the same license.
 
-The paper is a separate work by its authors and may be subject to its own copyright
-terms.
+The paper is a separate work by its authors, who released it under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

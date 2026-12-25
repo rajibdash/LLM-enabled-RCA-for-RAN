@@ -10,7 +10,7 @@ thresholds:
   low_rb_count: 160              # from the paper
   overshoot_distance_km: 1.0     # from the paper
   frequent_handover_count: 3     # this project's choice; tune for your network
-  aggressive_downtilt_deg: 20    # this project's choice; tune for your network
+  aggressive_downtilt_deg: 20    # mechanical + digital; this project's choice
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:

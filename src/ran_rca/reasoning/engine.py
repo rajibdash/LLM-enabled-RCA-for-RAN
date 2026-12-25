@@ -15,6 +15,7 @@ from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothe
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
 from ran_rca.reasoning.decision_path import follow_decision_path
+from ran_rca.reasoning.text_hints import find_text_hints
 from ran_rca.retrieval.documents import default_documents
 from ran_rca.retrieval.retriever import KnowledgeBase
 
@@ -62,13 +63,19 @@ class ReasoningEngine:
             # Drop the checks after the first positive one, so that they
             # neither add candidates nor count as ambiguity in validation.
             checks = follow_decision_path(checks)
+        # The paper's path uses measurements only, so text cannot add causes to it.
+        hints = find_text_hints(group)
         hypotheses: list[RootCauseHypothesis] = []
 
         for check_name, (code, description, layer, tag) in CHECK_TO_CAUSE.items():
             if not checks.get(check_name):
+                if check_name in hints and not self.ordered:
+                    hypotheses.append(self._unconfirmed(check_name, checks, hints[check_name]))
                 continue
             kb_hits = self.knowledge_base.search_by_tag(tag)
             supporting = [doc.title for doc in kb_hits]
+            if check_name in hints:
+                supporting.append(hints[check_name])
             hypotheses.append(
                 RootCauseHypothesis(
                     code=code,
@@ -77,6 +84,7 @@ class ReasoningEngine:
                     score=1.0,  # base score; refined during ranking/validation
                     supporting_evidence=supporting,
                     checks=dict(checks),
+                    references=self._references(description),
                 )
             )
 
@@ -95,13 +103,32 @@ class ReasoningEngine:
 
         return hypotheses
 
+    def _references(self, description: str) -> list[str]:
+        """Name the passages in the user's own documents that fit a cause."""
+        return [f"{doc.title} ({doc.source})" for doc in self.knowledge_base.search_files(description)]
+
+    def _unconfirmed(self, check_name: str, checks: dict[str, bool], note: str) -> RootCauseHypothesis:
+        """Create a candidate that no measurement confirms. The low score and
+        the contradiction keep it from ever being verified."""
+        code, description, layer, _ = CHECK_TO_CAUSE[check_name]
+        return RootCauseHypothesis(
+            code=code,
+            description=description,
+            layer=layer,
+            score=0.1,
+            supporting_evidence=[note],
+            contradicting_evidence=["No measurement confirms this cause"],
+            checks=dict(checks),
+            references=self._references(description),
+        )
+
     def rank(self, hypotheses: list[RootCauseHypothesis]) -> list[RootCauseHypothesis]:
-        """Rank candidates by score, descending. Ties are broken by the
-        amount of supporting evidence (more supporting evidence ranks
-        higher)."""
+        """Rank candidates by score, descending. Ties are broken by a
+        language model's choice, if one was asked, and then by the amount of
+        supporting evidence."""
         return sorted(
             hypotheses,
-            key=lambda h: (h.score, len(h.supporting_evidence)),
+            key=lambda h: (h.score, h.preferred, len(h.supporting_evidence)),
             reverse=True,
         )
 

@@ -1,0 +1,107 @@
+# Author: Rajib Dash
+"""A small client for language models behind an OpenAI-style chat API.
+
+Many servers offer this interface, both local ones (such as vLLM or
+Ollama) and hosted ones. Only the standard library is used. Prompts contain
+network data, so the default address is the user's own machine.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from dataclasses import dataclass, fields
+from typing import Any
+
+
+class LLMError(RuntimeError):
+    """The model could not be reached or gave an unusable reply."""
+
+
+@dataclass
+class LLMSettings:
+    """Where the model runs and how it should answer."""
+
+    name: str = "Qwen/Qwen2.5-1.5B-Instruct"
+    base_url: str = "http://localhost:8000/v1"
+    temperature: float = 0.0
+    max_tokens: int = 1024
+    top_p: float = 1.0
+    timeout_seconds: float = 120.0
+    #: Name of the environment variable with the API key, if one is needed.
+    #: The key itself never belongs in a settings file.
+    api_key_env: str = ""
+
+
+def load_llm_settings(path: str) -> LLMSettings:
+    """Read the ``model`` section of a YAML file such as
+    ``configs/llm/default.yaml``. Raises ``ValueError`` if it is invalid."""
+    import yaml
+
+    with open(path, encoding="utf-8") as handle:
+        try:
+            data = yaml.safe_load(handle)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"not valid YAML: {exc}") from exc
+    values = data.get("model") if isinstance(data, dict) else None
+    if not isinstance(values, dict):
+        raise ValueError("a 'model' section is required")
+
+    defaults = LLMSettings()
+    known = {item.name for item in fields(LLMSettings)}
+    if unknown := set(values) - known:
+        raise ValueError(f"unknown setting in 'model': {', '.join(sorted(map(str, unknown)))}")
+    for name, value in values.items():
+        if isinstance(getattr(defaults, name), str):
+            valid = isinstance(value, str)
+        else:
+            valid = isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+        if not valid:
+            raise ValueError(f"'model.{name}' has an invalid value: {value!r}")
+    settings = LLMSettings(**values)
+    if not settings.base_url.startswith(("http://", "https://")):
+        raise ValueError("'model.base_url' must start with http:// or https://")
+    return settings
+
+
+class ChatClient:
+    """Sends one question to the model and returns its answer as text."""
+
+    def __init__(self, settings: LLMSettings | None = None) -> None:
+        """Create a client. No connection is made until ``complete`` is called."""
+        self.settings = settings or LLMSettings()
+
+    def complete(self, system: str, user: str) -> str:
+        """Return the model's reply. Raises ``LLMError`` if there is none."""
+        settings = self.settings
+        payload = {
+            "model": settings.name,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": settings.temperature,
+            "max_tokens": settings.max_tokens,
+            "top_p": settings.top_p,
+        }
+        headers = {"Content-Type": "application/json"}
+        if settings.api_key_env:
+            key = os.environ.get(settings.api_key_env)
+            if not key:
+                raise LLMError(f"environment variable {settings.api_key_env} is not set")
+            headers["Authorization"] = f"Bearer {key}"
+        request = urllib.request.Request(
+            settings.base_url.rstrip("/") + "/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=settings.timeout_seconds) as response:
+                reply: Any = json.load(response)
+            content = reply["choices"][0]["message"]["content"]
+        # OSError covers refused connections, timeouts and HTTP error codes.
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"no usable reply from {settings.base_url}: {exc}") from exc
+        if not isinstance(content, str) or not content.strip():
+            raise LLMError("the model returned an empty reply")
+        return content

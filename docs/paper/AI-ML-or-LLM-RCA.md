@@ -386,7 +386,7 @@ A diagnosis engine must correlate events across time and network layers. For exa
 
 ### 7.3 Structured Knowledge Representation
 
-Telecom knowledge is treated as structured operational context, not just free-form text. This includes topology information, fault dependency information, historical incident patterns, domain rules and heuristics, and service impact semantics. This helps the LLM reason within a realistic operational model instead of guessing from vague signals. (Implemented in `src/ran_rca/retrieval/` and `configs/llm/`.)
+Telecom knowledge is treated as structured operational context, not just free-form text. This includes topology information, fault dependency information, historical incident patterns, domain rules and heuristics, and service impact semantics. This helps the LLM reason within a realistic operational model instead of guessing from vague signals. (Implemented in `src/ran_rca/retrieval/`.)
 
 ### 7.4 Hypothesis Generation
 
@@ -510,7 +510,7 @@ LLM-enabled-RCA-for-RAN/
 ├── requirements.txt
 ├── configs/
 │   ├── pipeline.yaml             # Pipeline settings with their default values
-│   └── llm/default.yaml          # Example LLM configuration (not loaded)
+│   └── llm/default.yaml          # Language model connection; paper's training settings
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
@@ -535,24 +535,35 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
+│       │   ├── text_hints.py     # Mentions of causes in alarm and ticket text
 │       │   └── engine.py         # Candidate generation and ranking
+│       ├── llm/                  # Optional language model step
+│       │   ├── client.py         # Talks to an OpenAI-style chat API
+│       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       ├── training/             # Training examples in the paper's format
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
+│       │   ├── metrics.py        # The measures
+│       │   └── benchmark.py      # Runs them on labeled cases
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── config.py         # Reads the settings file
 │           ├── pipeline.py       # run_pipeline() and run_incidents()
-│           └── cli.py            # rca-pipeline command
+│           ├── cli.py            # rca-pipeline command
+│           └── evaluate_cli.py   # rca-evaluate command
 └── tests/
     ├── fixtures/                 # Sample evidence data
     ├── test_ingestion.py         # Data ingestion
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification
+    ├── test_multi_layer.py       # Records that cover several network layers
     ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
     ├── test_training_and_evaluation.py  # Training examples and metrics
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
+    ├── test_llm.py               # Language model step, with stand-in models
+    ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
+    ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
 ```

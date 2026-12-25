@@ -62,6 +62,9 @@ jobs:
       - name: Smoke-test the installed command
         run: rca-pipeline tests/fixtures/sample_incident.json --incident-id ci-smoke
 
+      - name: Smoke-test the evaluation command
+        run: rca-evaluate tests/fixtures/labeled_cases.jsonl
+
       - name: Smoke-test the run script
         run: ./scripts/run_pipeline.sh
 

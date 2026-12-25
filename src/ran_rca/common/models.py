@@ -124,6 +124,10 @@ class RootCauseHypothesis:
     contradicting_evidence: list[str] = field(default_factory=list)
     checks: dict[str, bool] = field(default_factory=dict)
     verified: bool = False
+    #: Passages from the user's own documents that relate to this cause.
+    references: list[str] = field(default_factory=list)
+    #: True if a language model chose this cause. Only breaks ties in ranking.
+    preferred: bool = False
 
     def explain(self) -> str:
         """Produce a short, explainable-output style summary."""
@@ -133,6 +137,8 @@ class RootCauseHypothesis:
             lines.append(f"Diagnostic checks: {checks_str}")
         if self.supporting_evidence:
             lines.append("Supporting evidence: " + "; ".join(self.supporting_evidence))
+        if self.references:
+            lines.append("Related documents: " + "; ".join(self.references))
         if self.contradicting_evidence:
             lines.append(
                 "Contradicting evidence: " + "; ".join(self.contradicting_evidence)
@@ -151,6 +157,8 @@ class RCAResult:
     entities: list[str] = field(default_factory=list)
     window_start: datetime | None = None
     window_end: datetime | None = None
+    #: Names of incidents in connected entities at about the same time.
+    related_incidents: list[str] = field(default_factory=list)
 
     @property
     def top_hypothesis(self) -> RootCauseHypothesis | None:
@@ -168,6 +176,8 @@ class RCAResult:
             lines.append(f"Period: {self.window_start.isoformat()} to {self.window_end.isoformat()}")
         if self.symptom:
             lines.append(f"Symptom: {self.symptom}")
+        if self.related_incidents:
+            lines.append(f"Related incidents: {', '.join(self.related_incidents)}")
         for rank, hyp in enumerate(self.ranked_hypotheses, start=1):
             lines.append(f"\n#{rank} (score={hyp.score:.3f})")
             lines.append(hyp.explain())
@@ -181,6 +191,7 @@ class RCAResult:
             "window_start": self.window_start.isoformat() if self.window_start else None,
             "window_end": self.window_end.isoformat() if self.window_end else None,
             "symptom": self.symptom,
+            "related_incidents": self.related_incidents,
             "hypotheses": [
                 {
                     "code": hyp.code,
@@ -191,6 +202,7 @@ class RCAResult:
                     "checks": hyp.checks,
                     "supporting_evidence": hyp.supporting_evidence,
                     "contradicting_evidence": hyp.contradicting_evidence,
+                    "references": hyp.references,
                 }
                 for hyp in self.ranked_hypotheses
             ],
