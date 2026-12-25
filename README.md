@@ -78,6 +78,7 @@ idea.
 | Oct 2026 | README and paper notes revised |
 | 25 Dec 2026 | Rebuilt as the `ran_rca` package, with CI, Docker images, all of the paper's figures and the paper's decision path |
 | 25 Dec 2026 | Several layers per record, optional language model, document search and accuracy measurement |
+| 25 Dec 2026 | Live feeds, a list of 61 causes of throughput drop, and 45 more checks (R1 to R45) |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -154,12 +155,19 @@ final decision. The aim is to assist network engineers, not to replace them.
 
 This is an early reference implementation (version 0.1.0), suitable for learning and
 prototyping. The rule-based pipeline is complete and tested. A language model can be
-connected, and a first small trial with a real model worked. Nothing has been tested on live network data, so it is not ready
-for production use.
+connected, and a first small trial with a real model worked. **Nothing has been tested on
+real faults or live network data, so it is not ready for production use.**
 
 ### Work Items
 
+Last updated: 25 December 2026.
+
 ✅ Done · 🟡 Partly done · ❌ Not done
+
+"Done" means built, documented and covered by automated tests with made-up data. It does
+not mean proven on a real network.
+
+**Overview:** 21 done, 3 partly done, 10 not done.
 
 **Pipeline**
 
@@ -168,16 +176,19 @@ for production use.
 | Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
 | Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
-| Added checks R1 to R45 | ✅ Done | Such as SINR, load, interference, hardware, plan and backhaul. Not from the paper; limits are rules of thumb |
+| Added checks R1 to R45 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
+| [Causes of throughput drop](#causes-of-throughput-drop) | 🟡 Partly done | 55 of 61 listed causes have a check; 6 look alike in the data and only get a hint |
+| Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
 | Knowledge base | ✅ Done | 52 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
-| Links between connected cells | ✅ Done | Uses connections you supply; it does not discover them |
+| Links between connected cells | 🟡 Partly done | Uses connections you supply; it does not discover them |
 | Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood, and the [small model tried](#using-a-language-model) did not help |
-| Live data feeds | ✅ Done | `--follow` reads a continuous stream. Direct connections to vendor systems are not included |
+| Live data feeds | ✅ Done | `--follow` reads a continuous stream |
+| Import from vendor systems | ❌ Not done | Counter names must be mapped to this project's fields first |
 
 **LLM and the paper's experiments**
 
@@ -187,7 +198,9 @@ for production use.
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
-| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate` |
+| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 53 made-up cases |
+| Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells to count false alarms |
+| Larger or trained language model | ❌ Not done | Only a small untrained model was tried, and it was often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
 | Evaluation on TelecomTS | ❌ Not done | [Open data](https://huggingface.co/datasets/AliMaatouk/TelecomTS), but its faults, such as jamming, do not appear to match this project's causes |
@@ -204,6 +217,17 @@ for production use.
 | Docker images | ✅ Done | Built and run in CI |
 | Paper summary with all figures | ✅ Done | |
 | Publishing to PyPI or a container registry | ❌ Not done | Needs the owner's accounts; build locally for now |
+
+**Next steps, in order**
+
+| Priority | Step | What it needs |
+|---|---|---|
+| 1 | Measure accuracy and false alarms on real incidents | 20 to 30 solved cases for a first impression, plus healthy cells |
+| 2 | Tune the limits and remove checks that mislead | The results of step 1 |
+| 3 | Convert TeleLogs and measure M1 to M8 on it | Access to the dataset |
+| 4 | Handle checks that describe the same fault | See [Technical Debt](#technical-debt) |
+| 5 | Compare the rules with larger language models | The data of steps 1 and 3 |
+| 6 | Train a model with SEKA-FT and compare the baselines | TeleLogs and a GPU |
 
 ## The Research Paper
 
@@ -1330,6 +1354,8 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Tests use made-up and sample data only | Real data may reveal other problems |
+| Checks that describe the same fault lower each other's score | A very busy cell can trigger M1, R7, R8, R28 and R32 together, and then none of them is verified |
+| The full list of checks appears in every candidate | Reports become long when much data is supplied |
 
 **Recently fixed**
 
@@ -1351,15 +1377,13 @@ design goals; they have not been measured in a live network.
 
 ## Future Improvements
 
-The [work items](#work-items) marked as not done are the main candidates. In rough
-order:
+The [next steps](#work-items) come first. After those:
 
-1. Convert TeleLogs to the case format and measure accuracy on it
-2. Compare the rules with larger or trained language models on that data
-3. Tune the thresholds with the results
-4. Train a model with the SEKA-FT method
-5. Cover core and transport faults in more depth
-6. Learn from operator feedback, and test hypotheses with simulators or network tools
+1. Discover which cells are connected, instead of relying on supplied connections
+2. Read exports from vendor systems directly
+3. Tell similar causes of interference apart, using patterns over time and between sites
+4. Understand free text in tickets, with a capable language model
+5. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -1375,7 +1399,7 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   benchmark data, a small language model made mistakes in a first trial, and SEKA-FT has
   not been trained here. The paper's strong results belong to the paper's model, not to this
   code.
-- **What comes next:** measuring accuracy on TeleLogs. That result should decide whether
+- **What comes next:** measuring accuracy on real incidents and on TeleLogs. That result should decide whether
   better rules, a language model or a trained model is the best next step.
 
 Until then, use it to learn, experiment and build on, with an engineer making the final
