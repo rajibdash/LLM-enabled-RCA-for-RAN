@@ -8,7 +8,7 @@ topology/config metadata, tickets) is normalized into the common
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List
 
 from ran_rca.common.models import Evidence, EvidenceLayer, EvidenceType
@@ -48,14 +48,24 @@ _LAYER_ALIASES = {
 
 
 def _parse_timestamp(value: Any) -> datetime:
+    """Parse a timestamp into a timezone-aware UTC ``datetime``.
+
+    Values without a time zone are assumed to be UTC, so records from
+    sources with different timestamp styles can always be compared.
+    """
     if isinstance(value, datetime):
-        return value
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value)
-    if isinstance(value, str):
+        parsed = value
+    elif isinstance(value, (int, float)):
+        parsed = datetime.fromtimestamp(value, tz=timezone.utc)
+    elif isinstance(value, str):
         # Support both "...Z" ISO strings and plain ISO format.
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-    raise TypeError(f"Unsupported timestamp value: {value!r}")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    else:
+        raise TypeError(f"Unsupported timestamp value: {value!r}")
+
+    if parsed.utcoffset() is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def normalize_record(record: Dict[str, Any]) -> Evidence:
@@ -104,7 +114,7 @@ def normalize_records(records: Iterable[Dict[str, Any]]) -> List[Evidence]:
     for record in records:
         try:
             normalized.append(normalize_record(record))
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, OverflowError, OSError) as exc:
             logger.warning("Skipping unparsable ingestion record (%s): %r", exc, record)
             continue
     return normalized

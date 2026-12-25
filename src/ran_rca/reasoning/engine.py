@@ -10,11 +10,15 @@ to a single unsupported conclusion.
 """
 from __future__ import annotations
 
+import logging
+import math
 from dataclasses import dataclass
 from typing import Dict, List
 
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
 from ran_rca.retrieval.retriever import KnowledgeBase, default_documents
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -30,6 +34,34 @@ class DiagnosticThresholds:
     aggressive_downtilt_deg: float = 20.0
 
 
+def _numeric_values(group: EvidenceGroup, key: str) -> List[float]:
+    """Collect the usable numeric values of one attribute across a group.
+
+    Numbers stored as text (e.g. ``"90"``) are converted. Values that are
+    not finite numbers are skipped with a warning, so one bad reading does
+    not stop the diagnosis.
+    """
+    values: List[float] = []
+    for evidence in group.evidences:
+        raw = evidence.get(key)
+        if raw is None:
+            continue
+        try:
+            if isinstance(raw, bool):
+                raise TypeError("boolean is not a measurement")
+            number = float(raw)
+            if not math.isfinite(number):
+                raise ValueError("value is not finite")
+        except (TypeError, ValueError, OverflowError) as exc:
+            logger.warning(
+                "Ignoring non-numeric %s=%r for entity %s (%s)",
+                key, raw, evidence.entity_id, exc,
+            )
+            continue
+        values.append(number)
+    return values
+
+
 def run_diagnostic_checks(
     group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
 ) -> Dict[str, bool]:
@@ -38,27 +70,21 @@ def run_diagnostic_checks(
     thresholds = thresholds or DiagnosticThresholds()
     checks: Dict[str, bool] = {}
 
-    speeds = [e.get("ue_speed_kmh") for e in group.evidences if e.get("ue_speed_kmh") is not None]
+    speeds = _numeric_values(group, "ue_speed_kmh")
     checks["speed_check"] = bool(speeds) and max(speeds) > thresholds.high_speed_kmh
 
-    rbs = [e.get("scheduled_rbs") for e in group.evidences if e.get("scheduled_rbs") is not None]
+    rbs = _numeric_values(group, "scheduled_rbs")
     checks["low_rb_check"] = bool(rbs) and (sum(rbs) / len(rbs)) < thresholds.low_rb_count
 
-    handover_counts = [
-        e.get("handover_count") for e in group.evidences if e.get("handover_count") is not None
-    ]
+    handover_counts = _numeric_values(group, "handover_count")
     checks["handover_check"] = (
         bool(handover_counts) and max(handover_counts) >= thresholds.frequent_handover_count
     )
 
-    distances = [
-        e.get("ue_distance_km") for e in group.evidences if e.get("ue_distance_km") is not None
-    ]
+    distances = _numeric_values(group, "ue_distance_km")
     checks["distance_check"] = bool(distances) and max(distances) > thresholds.overshoot_distance_km
 
-    downtilts = [
-        e.get("mechanical_downtilt_deg") for e in group.evidences if e.get("mechanical_downtilt_deg") is not None
-    ]
+    downtilts = _numeric_values(group, "mechanical_downtilt_deg")
     checks["downtilt_check"] = bool(downtilts) and max(downtilts) > thresholds.aggressive_downtilt_deg
 
     pci_collisions = [e for e in group.evidences if e.get("pci_mod_collision") is True]
