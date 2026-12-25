@@ -1,6 +1,6 @@
 <h1 align="center">LLM-Enabled Root Cause Analysis for RAN</h1>
 
-[![CI](https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml) [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue?logo=python&logoColor=white)](pyproject.toml) [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE) [![Paper: IEEE WCM](https://img.shields.io/badge/paper-IEEE%20WCM-00629B?logo=ieee)](docs/paper/AI-ML-or-LLM-RCA.pdf)
+<p align="center"><a href="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml"><img src="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.9%2B-blue?logo=python&amp;logoColor=white" alt="Python 3.9+"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License: GPL v3"></a> <a href="docs/paper/AI-ML-or-LLM-RCA.pdf"><img src="https://img.shields.io/badge/paper-IEEE%20WCM-00629B?logo=ieee" alt="Paper: IEEE WCM"></a></p>
 
 Structured, evidence-grounded root cause analysis (RCA) for telecom RAN, 5G and
 6G networks. This is a reference implementation inspired by the paper *"Large
