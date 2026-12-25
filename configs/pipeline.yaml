@@ -60,7 +60,7 @@ thresholds:
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:
-  ambiguity_penalty: 0.15        # for each other check that is also positive
+  ambiguity_penalty: 0.15        # for each other fault the checks point to
   missing_layer_penalty: 0.2     # if the cause's own layer has no evidence
   verification_threshold: 0.5    # lowest score that can be verified
 

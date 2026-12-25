@@ -4,7 +4,7 @@ import pytest
 
 from ran_rca.api.config import load_config
 from ran_rca.api.pipeline import run_pipeline
-from ran_rca.reasoning.causes import ADDED_CHECKS, CHECK_TO_CAUSE
+from ran_rca.reasoning.causes import ADDED_CHECKS, CHECK_TO_CAUSE, SAME_FAULT, count_faults
 from ran_rca.reasoning.checks import DiagnosticThresholds
 from ran_rca.reasoning.decision_path import remaining_causes
 from ran_rca.reasoning.engine import ReasoningEngine
@@ -273,3 +273,40 @@ def test_healthy_cell_with_every_field_raises_no_alarm():
     top = _diagnose(healthy)[0]
     assert set(top.checks) == set(CHECK_TO_CAUSE)
     assert [name for name, fired in top.checks.items() if fired] == []
+
+
+BUSY = {
+    "scheduled_rbs": 60, "prb_utilization_pct": 97, "pdcch_utilization_pct": 95,
+    "neighbor_prb_utilization_pct": 20, "baseband_load_pct": 94,
+}
+
+
+def test_checks_of_one_fault_support_each_other():
+    """A busy cell triggers five checks. That is one fault, not five."""
+    found = _diagnose(BUSY)
+    assert {h.code for h in found} == {"M1", "R7", "R8", "R28", "R32"}
+    assert all(h.score == 1.0 and h.verified for h in found)
+    assert "Fits with R7: The cell is overloaded" in found[0].supporting_evidence
+
+
+def test_a_group_counts_once_against_another_fault():
+    """Speed competes with one fault, not with five checks."""
+    found = _diagnose({**BUSY, "ue_speed_kmh": 90})
+    assert {h.score for h in found} == {0.85}
+    # With equal scores, the better supported fault comes first.
+    assert found[-1].code == "M4"
+
+
+def test_unrelated_faults_still_compete():
+    """Grouping must not hide real ambiguity."""
+    found = _diagnose({"ue_speed_kmh": 90, "vswr": 3, "sync_lost": True})
+    assert {h.code: h.score for h in found} == {"M4": 0.7, "R4": 0.7, "R10": 0.7}
+
+
+def test_faults_are_linked_only_through_a_check_that_fired():
+    """Overheating and a power problem are one fault only with an alarm."""
+    apart = {"temperature_check", "power_check"}
+    assert count_faults(apart) == 2
+    assert count_faults(apart | {"hardware_check"}) == 1
+    assert count_faults([]) == 0
+    assert set().union(*SAME_FAULT) <= set(CHECK_TO_CAUSE)

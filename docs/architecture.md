@@ -121,8 +121,8 @@ question to an OpenAI-style chat API using only the standard library.
 `verify_hypothesis` / `verify_hypotheses` implement evidence-grounded
 verification (Section 7.5): a hypothesis is only marked `verified` if its
 backing check actually fired, there is evidence for its declared layer, and
-its score survives an ambiguity penalty applied when multiple checks fire
-simultaneously (reflecting the paper's observation that overlapping
+its score survives an ambiguity penalty applied when the checks point to several
+faults. Checks that describe the same fault (`SAME_FAULT` in `causes.py`) count once (reflecting the paper's observation that overlapping
 RSRP/SINR/neighbor-cell patterns can produce ambiguous cases).
 
 ### `src/ran_rca/api`

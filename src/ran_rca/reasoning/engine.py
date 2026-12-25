@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
 from ran_rca.reasoning.added_checks import find_plan_differences
-from ran_rca.reasoning.causes import CHECK_TO_CAUSE, TRANSPORT_FAULTS
+from ran_rca.reasoning.causes import CHECK_TO_CAUSE, TRANSPORT_FAULTS, same_fault
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
 from ran_rca.reasoning.decision_path import follow_decision_path
 from ran_rca.reasoning.text_hints import compile_phrases, find_text_hints
@@ -86,6 +86,9 @@ class ReasoningEngine:
             supporting = [doc.title for doc in kb_hits]
             if check_name in hints:
                 supporting.append(hints[check_name])
+            fired = [name for name, value in checks.items() if value]
+            for other in sorted(same_fault(check_name, fired) - {check_name}):
+                supporting.append(f"Fits with {CHECK_TO_CAUSE[other][0]}: {CHECK_TO_CAUSE[other][1]}")
             if check_name == "plan_check":
                 supporting.extend(find_plan_differences(group) or [])
             hypotheses.append(

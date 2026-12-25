@@ -180,7 +180,7 @@ not mean proven on a real network.
 | [Causes of throughput drop](#causes-of-throughput-drop) | 🟡 Partly done | 55 of 61 listed causes have a check; 6 look alike in the data and only get a hint |
 | Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
-| Validation and scoring | ✅ Done | Penalties can be changed |
+| Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
 | Knowledge base | ✅ Done | 52 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
@@ -211,7 +211,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 294 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 298 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -225,9 +225,8 @@ not mean proven on a real network.
 | 1 | Measure accuracy and false alarms on real incidents | 20 to 30 solved cases for a first impression, plus healthy cells |
 | 2 | Tune the limits and remove checks that mislead | The results of step 1 |
 | 3 | Convert TeleLogs and measure M1 to M8 on it | Access to the dataset |
-| 4 | Handle checks that describe the same fault | See [Technical Debt](#technical-debt) |
-| 5 | Compare the rules with larger language models | The data of steps 1 and 3 |
-| 6 | Train a model with SEKA-FT and compare the baselines | TeleLogs and a GPU |
+| 4 | Compare the rules with larger language models | The data of steps 1 and 3 |
+| 5 | Train a model with SEKA-FT and compare the baselines | TeleLogs and a GPU |
 
 ## The Research Paper
 
@@ -1004,12 +1003,27 @@ symptom, if throughput was supplied. Each candidate then includes:
 - **Contradicting evidence:** reasons to doubt it, shown only when there are any
 - **Confidence score:** a value from 0 to 1, and whether the candidate was verified
 
-A candidate starts at 1.0. It loses 0.15 for each other check that fired
-(effects such as low SINR do not count against a root cause), and 0.2
+A candidate starts at 1.0. It loses 0.15 for each other fault that the
+checks point to (effects such as low SINR do not count against a root cause), and 0.2
 if there is no evidence from its own network layer. It is verified if it scores at
 least 0.5 and has no contradicting evidence. These values can be changed in the
 [settings file](configs/pipeline.yaml). The score is a rule-based indicator,
 not a probability.
+
+**Checks that describe the same fault count once** and appear as evidence for each other:
+
+| Fault | Related checks |
+|---|---|
+| Busy cell | M1, R7, R8, R26, R28, R32 |
+| Cell reaches too far | M6, R20, R25 |
+| Data rate does not follow the signal | R13, R29 |
+| Damaged antenna line or radio unit | R4, R15, R33 |
+| Overheating, or a power problem, with a hardware alarm | R33 with R34 or R35 |
+| Carriers switched off | R14, R17 |
+| Slow link behind the site | R19, R38, R41 |
+
+This grouping is the project's own choice. Two real faults from the same row, such as an
+overheated unit next to a separate hardware fault, are treated as one.
 
 For example, this record triggers three checks at once:
 
@@ -1354,13 +1368,13 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Tests use made-up and sample data only | Real data may reveal other problems |
-| Checks that describe the same fault lower each other's score | A very busy cell can trigger M1, R7, R8, R28 and R32 together, and then none of them is verified |
 | The full list of checks appears in every candidate | Reports become long when much data is supplied |
 
 **Recently fixed**
 
 | Issue | Fix |
 |---|---|
+| Checks that describe the same fault lowered each other's score | They now [support each other](#understanding-the-output) |
 | Antenna height was ignored | Used to rule out downtilt for users within or below the beam |
 | Each run handled one batch of input | `--follow` reads a continuous feed |
 | The language model settings file was not read by any code | Used by `--llm-config` |

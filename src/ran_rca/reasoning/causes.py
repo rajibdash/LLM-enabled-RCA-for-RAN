@@ -7,6 +7,8 @@ transport cause. R1 to R45 are not from the paper at all.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from ran_rca.common.models import EvidenceLayer
 
 # Mapping of check name -> (hypothesis code, description, layer, kb tag)
@@ -357,3 +359,56 @@ SYMPTOM_CHECKS = frozenset(
 TRANSPORT_FAULTS = frozenset(
     {"backhaul_check", "backhaul_delay_check", "fronthaul_check", "packet_setting_check", "microwave_check"}
 )
+
+#: Checks that often describe one and the same fault from different sides.
+#: They support each other instead of competing. A check can be in several
+#: sets: a hardware alarm fits both overheating and a power problem.
+SAME_FAULT = (
+    # The cell or its processing is busy.
+    frozenset(
+        {
+            "low_rb_check",
+            "load_check",
+            "pdcch_check",
+            "uplink_control_check",
+            "baseband_check",
+            "balance_check",
+        }
+    ),
+    # The cell reaches too far.
+    frozenset({"distance_check", "low_tilt_check", "overlap_check"}),
+    # The data rate does not follow the signal quality.
+    frozenset({"link_adaptation_check", "cqi_check"}),
+    # The antenna line or radio unit is damaged.
+    frozenset({"hardware_check", "vswr_check", "branch_check"}),
+    frozenset({"hardware_check", "temperature_check"}),
+    frozenset({"hardware_check", "power_check"}),
+    # Carriers have been switched off.
+    frozenset({"energy_saving_check", "carrier_check"}),
+    # The link behind the site is too slow.
+    frozenset({"backhaul_check", "backhaul_delay_check", "microwave_check"}),
+)
+
+
+def same_fault(name: str, checks: Iterable[str]) -> set[str]:
+    """Return those of ``checks`` that describe the same fault as ``name``,
+    including ``name`` itself if it is among them.
+
+    Checks are also linked through a third one that is present: with a
+    hardware alarm, overheating and a power problem count as one fault.
+    """
+    available, linked = set(checks), {name}
+    while True:
+        more = {other for group in SAME_FAULT if group & linked for other in group & available}
+        if more <= linked:
+            return linked & available
+        linked |= more
+
+
+def count_faults(checks: Iterable[str]) -> int:
+    """Count how many separate faults the given positive checks describe."""
+    remaining, faults = set(checks), 0
+    while remaining:
+        remaining -= same_fault(next(iter(remaining)), remaining)
+        faults += 1
+    return faults
