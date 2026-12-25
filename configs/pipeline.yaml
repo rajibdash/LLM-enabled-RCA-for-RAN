@@ -29,6 +29,34 @@ thresholds:
   low_traffic_pct: 10            # traffic below this share of the usual amount
   high_backhaul_loss_pct: 1      # average above this
   high_backhaul_utilization_pct: 90 # average above this
+  low_total_downtilt_deg: 2          # total tilt below this
+  wrong_direction_deg: 90            # average angle between user and antenna direction above this
+  uplink_gap_db: 15                  # downlink SINR minus uplink SINR above this
+  frequent_beam_failure_count: 3     # this many or more
+  overlap_margin_db: 6               # a neighbor this close to the serving cell counts as equally strong
+  overlapping_neighbor_limit: 3      # this many equally strong neighbors or more
+  high_pucch_utilization_pct: 90     # average above this
+  high_prach_failure_pct: 10         # average above this
+  near_limit_pct: 95                 # speed at this share of a limit counts as reaching it
+  high_baseband_load_pct: 90         # average above this
+  high_license_usage_pct: 95         # average above this
+  high_cqi_age_ms: 160               # average above this
+  low_cqi: 7                         # average below this, with a SINR of at least good_sinr_db
+  high_rlc_retransmission_pct: 2     # average above this
+  low_nr_share_pct: 50               # 5G share below this, with a SINR of at least good_sinr_db
+  load_gap_pct: 40                   # load difference to a neighbor above this
+  high_temperature_c: 85             # any value above this
+  low_supply_voltage_v: 43           # for 48 V systems
+  upgrade_loss_pct: 20               # throughput lost since the upgrade above this
+  frequent_son_change_count: 5       # this many or more
+  high_backhaul_delay_ms: 20         # average above this
+  high_backhaul_jitter_ms: 5         # average above this
+  fronthaul_error_limit: 10          # this many or more
+  high_fronthaul_utilization_pct: 90 # average above this
+  microwave_fade_db: 10              # receive level below normal by more than this
+  high_core_load_pct: 90             # average above this
+  high_server_delay_ms: 200          # average above this
+  high_tcp_retransmission_pct: 2     # average above this
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:

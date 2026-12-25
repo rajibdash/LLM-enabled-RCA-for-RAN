@@ -27,7 +27,7 @@ _PHRASES = {
     "distance_check": r"over[- ]?shoot(?:s|ing)?|over[- ]?reach(?:es|ing)?",
     "downtilt_check": r"(?:excessive|aggressive|wrong|incorrect) (?:down)?tilt"
     rf"|(?:down)?tilt(?:ed)?{_GAP}?too (?:large|high|steep|low|far down)",
-    "interference_check": r"pci (?:mod(?:ulo)?[- ]?\d* )?(?:collision|conflict|confusion|clash)",
+    "interference_check": r"pci (?:mod(?:ulo)?[- ]?\d* )?(?:collision|conflict|clash)",
     "neighbor_check": rf"neighbou?r(?:ing)? cell{_GAP}(?:better|stronger|faster)",
     "sinr_check": r"(?:low|poor|bad) sinr",
     "bler_check": r"(?:high|excessive) (?:bler|block error rate)",
@@ -41,6 +41,14 @@ _PHRASES = {
     "neighbor_list_check": r"missing neighbou?rs?",
     "branch_check": r"antenna branch (?:failure|failed|fault)|branch imbalance",
     "traffic_check": r"sleeping cell",
+    "beam_check": r"beam failures?",
+    "pci_confusion_check": r"duplicate pcis?|pci confusion",
+    "overlap_check": r"pilot pollution|no dominant cell",
+    "hardware_check": r"(?:hardware|radio unit|amplifier|baseband(?: unit)?) (?:fault|failure|failed)",
+    "temperature_check": r"over[- ]?heat(?:ing|ed)?|high temperature|fan (?:failure|failed|fault)",
+    "power_check": r"mains (?:failure|failed|lost)|power (?:outage|failure)|(?:running )?on battery",
+    "software_check": r"software (?:crash|crashed|bug|fault)|(?:failed upgrade|upgrade failed)",
+    "microwave_check": r"rain fad(?:e|ing)|microwave fad(?:e|ing)",
     "transport_check": rf"(?:backhaul|fronthaul|midhaul|transport|microwave){_GAP}"
     r"(?:congestion|congested|down|failure|failed|fault|degraded|degradation|outage|saturated|overloaded"
     r"|packet loss)",

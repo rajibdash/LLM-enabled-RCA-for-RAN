@@ -60,6 +60,62 @@ class DiagnosticThresholds:
     low_traffic_pct: float = 10.0
     high_backhaul_loss_pct: float = 1.0
     high_backhaul_utilization_pct: float = 90.0
+    #: Total tilt below this.
+    low_total_downtilt_deg: float = 2.0
+    #: Average angle between user and antenna direction above this.
+    wrong_direction_deg: float = 90.0
+    #: Downlink SINR minus uplink SINR above this.
+    uplink_gap_db: float = 15.0
+    #: This many or more.
+    frequent_beam_failure_count: int = 3
+    #: A neighbor this close to the serving cell counts as equally strong.
+    overlap_margin_db: float = 6.0
+    #: This many equally strong neighbors or more.
+    overlapping_neighbor_limit: int = 3
+    #: Average above this.
+    high_pucch_utilization_pct: float = 90.0
+    #: Average above this.
+    high_prach_failure_pct: float = 10.0
+    #: Speed at this share of a limit counts as reaching it.
+    near_limit_pct: float = 95.0
+    #: Average above this.
+    high_baseband_load_pct: float = 90.0
+    #: Average above this.
+    high_license_usage_pct: float = 95.0
+    #: Average above this.
+    high_cqi_age_ms: float = 160.0
+    #: Average below this, with a SINR of at least good_sinr_db.
+    low_cqi: float = 7.0
+    #: Average above this.
+    high_rlc_retransmission_pct: float = 2.0
+    #: 5G share below this, with a SINR of at least good_sinr_db.
+    low_nr_share_pct: float = 50.0
+    #: Load difference to a neighbor above this.
+    load_gap_pct: float = 40.0
+    #: Any value above this.
+    high_temperature_c: float = 85.0
+    #: For 48 V systems.
+    low_supply_voltage_v: float = 43.0
+    #: Throughput lost since the upgrade above this.
+    upgrade_loss_pct: float = 20.0
+    #: This many or more.
+    frequent_son_change_count: int = 5
+    #: Average above this.
+    high_backhaul_delay_ms: float = 20.0
+    #: Average above this.
+    high_backhaul_jitter_ms: float = 5.0
+    #: This many or more.
+    fronthaul_error_limit: int = 10
+    #: Average above this.
+    high_fronthaul_utilization_pct: float = 90.0
+    #: Receive level below normal by more than this.
+    microwave_fade_db: float = 10.0
+    #: Average above this.
+    high_core_load_pct: float = 90.0
+    #: Average above this.
+    high_server_delay_ms: float = 200.0
+    #: Average above this.
+    high_tcp_retransmission_pct: float = 2.0
 
 
 def _as_pci(value: Any) -> int | None:

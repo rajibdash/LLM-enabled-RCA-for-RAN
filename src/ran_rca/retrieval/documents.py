@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ran_rca.retrieval.entries import ENTRIES
+
 
 @dataclass
 class KnowledgeDocument:
@@ -307,5 +309,9 @@ def default_documents() -> list[KnowledgeDocument]:
                 "link capacity, traffic shaping and the quality of microwave links."
             ),
             tags=["backhaul"],
+        ),
+        *(
+            KnowledgeDocument(f"kb-{tag.replace('_', '-')}", title, text, [tag])
+            for tag, title, text in ENTRIES
         ),
     ]

@@ -164,3 +164,112 @@ def test_every_cause_has_knowledge_and_settings_match_the_defaults():
     knowledge = KnowledgeBase()
     assert all(knowledge.search_by_tag(cause[3]) for cause in CHECK_TO_CAUSE.values())
     assert load_config("configs/pipeline.yaml").thresholds == DiagnosticThresholds()
+
+
+@pytest.mark.parametrize(
+    ("bad", "fine", "code"),
+    [
+        ({"mechanical_downtilt_deg": 0, "digital_tilt_deg": 1}, {"mechanical_downtilt_deg": 0}, "R20"),
+        ({"mechanical_downtilt_deg": -3, "digital_tilt_deg": 4},
+         {"mechanical_downtilt_deg": 0, "digital_tilt_deg": 255}, "R20"),
+        ({"mechanical_azimuth_deg": 350, "ue_bearing_deg": 170},
+         {"mechanical_azimuth_deg": 350, "ue_bearing_deg": 20}, "R21"),
+        ({"serving_ss_sinr_db": 14, "ul_sinr_db": -2}, {"serving_ss_sinr_db": 14, "ul_sinr_db": 5}, "R22"),
+        ({"beam_failure_count": 3}, {"beam_failure_count": 2}, "R23"),
+        ({"neighbor_pcis": [7, 8, 7]}, {"neighbor_pcis": [7, 8]}, "R24"),
+        ({"serving_ss_rsrp_dbm": -90, "neighbor_rsrp_dbm": [-90, -95, -96]},
+         {"serving_ss_rsrp_dbm": -90, "neighbor_rsrp_dbm": [-90, -95, -97]}, "R25"),
+        ({"pucch_utilization_pct": 95}, {"pucch_utilization_pct": 90}, "R26"),
+        ({"prach_failure_pct": 11}, {"prach_failure_pct": 10}, "R26"),
+        ({"downlink_throughput_mbps": 95, "rate_limit_mbps": 100},
+         {"downlink_throughput_mbps": 90, "rate_limit_mbps": 100}, "R27"),
+        ({"license_usage_pct": 120}, {"license_usage_pct": 80}, "R28"),
+        ({"cqi": 4, "serving_ss_sinr_db": 20}, {"cqi": 4, "serving_ss_sinr_db": 3}, "R29"),
+        ({"rlc_retransmission_pct": 3}, {"rlc_retransmission_pct": 2}, "R30"),
+        ({"nr_traffic_share_pct": 10, "serving_ss_sinr_db": 20},
+         {"nr_traffic_share_pct": 10, "serving_ss_sinr_db": 2}, "R31"),
+        ({"prb_utilization_pct": 80, "neighbor_prb_utilization_pct": 30},
+         {"prb_utilization_pct": 60, "neighbor_prb_utilization_pct": 30}, "R32"),
+        ({"hardware_alarm": True}, {"hardware_alarm": False}, "R33"),
+        ({"unit_temperature_c": 90}, {"unit_temperature_c": 999}, "R34"),
+        ({"supply_voltage_v": -42}, {"supply_voltage_v": -48}, "R35"),
+        ({"on_battery": True}, {"on_battery": False}, "R35"),
+        ({"software_crashed": True}, {"software_crashed": False}, "R36"),
+        ({"downlink_throughput_mbps": 500, "throughput_before_upgrade_mbps": 700},
+         {"downlink_throughput_mbps": 600, "throughput_before_upgrade_mbps": 700}, "R36"),
+        ({"son_change_count": 5}, {"son_change_count": 4}, "R37"),
+        ({"core_load_pct": 95}, {"core_load_pct": 50}, "R42"),
+        ({"downlink_throughput_mbps": 50, "subscription_limit_mbps": 50},
+         {"downlink_throughput_mbps": 50, "subscription_limit_mbps": 0}, "R43"),
+        ({"tcp_retransmission_pct": 5}, {"tcp_retransmission_pct": 1}, "R44"),
+        ({"ue_throttled": True}, {"ue_throttled": False}, "R45"),
+        ({"downlink_throughput_mbps": 148, "ue_max_throughput_mbps": 150},
+         {"downlink_throughput_mbps": 100, "ue_max_throughput_mbps": 150}, "R45"),
+    ],
+)
+def test_each_check_separates_bad_from_fine(bad, fine, code):
+    """Each fault is found, and a similar harmless record is not."""
+    assert _diagnose(bad)[0].code == code
+    assert _diagnose(fine)[0].code == "M0"
+
+
+@pytest.mark.parametrize(
+    ("bad", "fine", "code"),
+    [
+        ({"backhaul_jitter_ms": 9}, {"backhaul_delay_ms": 8}, "R38"),
+        ({"fronthaul_utilization_pct": 95}, {"fronthaul_error_count": 2}, "R39"),
+        ({"dscp": 0, "expected_dscp": 46}, {"dscp": 46, "expected_dscp": 46}, "R40"),
+        ({"microwave_rx_dbm": -55, "microwave_normal_rx_dbm": -40}, {"microwave_rx_dbm": -55}, "R41"),
+    ],
+)
+def test_transport_faults_replace_the_hint(bad, fine, code):
+    """Next to radio data, a transport fault is named; otherwise M8 hints."""
+    for row, expected in ((bad, code), (fine, "M8")):
+        records = [{"entity_id": "c", "timestamp": 0, "layer": ["physical", "transport"], **row}]
+        assert [h.code for h in run_pipeline(records).ranked_hypotheses] == [expected]
+
+
+def test_direction_and_tilt_are_compared_within_one_cell():
+    """Values of different cells in one combined incident do not mix."""
+    records = [
+        {"entity_id": "a", "timestamp": 0, "layer": "physical", "mechanical_azimuth_deg": 0,
+         "mechanical_downtilt_deg": 0},
+        {"entity_id": "b", "timestamp": 1, "layer": "physical", "ue_bearing_deg": 180, "digital_tilt_deg": 1},
+    ]
+    assert run_pipeline(records).top_hypothesis.code == "M0"
+
+
+def test_cause_codes_are_unique_and_complete():
+    """M1 to M8 and R1 to R45 each belong to exactly one check."""
+    codes = [cause[0] for cause in CHECK_TO_CAUSE.values()]
+    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 46)])
+
+
+def test_healthy_cell_with_every_field_raises_no_alarm():
+    """With all data supplied and normal, every check runs and none fires."""
+    healthy = {
+        "downlink_throughput_mbps": 800, "neighbor_throughput_mbps": 500, "ue_speed_kmh": 5,
+        "scheduled_rbs": 220, "handover_count": 0, "ue_distance_km": 0.3, "mechanical_downtilt_deg": 4,
+        "digital_tilt_deg": 3, "antenna_height_m": 30, "mechanical_azimuth_deg": 120, "ue_bearing_deg": 100,
+        "serving_pci": 10, "neighbor_pcis": [21, 32], "serving_ss_rsrp_dbm": -80,
+        "neighbor_rsrp_dbm": [-95, -99],
+        "serving_ss_sinr_db": 22, "ul_sinr_db": 15, "dl_bler_pct": 9, "mimo_rank": 3.1, "vswr": 1.2,
+        "rlf_count": 0, "prb_utilization_pct": 50, "neighbor_prb_utilization_pct": 45,
+        "pdcch_utilization_pct": 40, "ul_interference_dbm": -114, "sync_lost": False,
+        "handover_failure_pct": 0.5, "missing_neighbor_count": 0, "dl_mcs": 23, "active_carriers": 2,
+        "expected_carriers": 2, "branch_rssi_dbm": [-80, -81, -80, -82], "cell_traffic_gb": 30,
+        "usual_cell_traffic_gb": 35, "energy_saving_active": False, "planned_mechanical_downtilt_deg": 4,
+        "backhaul_packet_loss_pct": 0, "backhaul_utilization_pct": 40, "beam_failure_count": 0,
+        "pucch_utilization_pct": 30, "prach_failure_pct": 1, "rate_limit_mbps": 2000, "baseband_load_pct": 40,
+        "license_usage_pct": 50, "cqi_age_ms": 40, "cqi": 13, "rlc_retransmission_pct": 0.1,
+        "nr_traffic_share_pct": 90, "hardware_alarm": False, "unit_temperature_c": 50, "on_battery": False,
+        "supply_voltage_v": -53, "software_crashed": False, "throughput_before_upgrade_mbps": 810,
+        "son_change_count": 0, "backhaul_delay_ms": 5, "backhaul_jitter_ms": 1, "fronthaul_error_count": 0,
+        "fronthaul_utilization_pct": 40, "path_mtu_bytes": 1600, "required_mtu_bytes": 1600, "dscp": 46,
+        "expected_dscp": 46, "microwave_rx_dbm": -41, "microwave_normal_rx_dbm": -40, "core_load_pct": 40,
+        "subscription_limit_mbps": 1000, "server_delay_ms": 30, "tcp_retransmission_pct": 0.1,
+        "ue_throttled": False, "ue_max_throughput_mbps": 2000,
+    }
+    top = _diagnose(healthy)[0]
+    assert set(top.checks) == set(CHECK_TO_CAUSE)
+    assert [name for name, fired in top.checks.items() if fired] == []

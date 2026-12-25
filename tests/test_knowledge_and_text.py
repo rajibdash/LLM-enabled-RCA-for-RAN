@@ -9,7 +9,7 @@ from ran_rca.api import cli
 from ran_rca.api.config import load_config
 from ran_rca.api.pipeline import run_incidents, run_pipeline
 from ran_rca.reasoning.engine import ReasoningEngine
-from ran_rca.retrieval.documents import load_folder
+from ran_rca.retrieval.documents import KnowledgeDocument, load_folder
 from ran_rca.retrieval.retriever import KnowledgeBase
 
 
@@ -40,8 +40,9 @@ def test_folder_is_split_into_searchable_passages(tmp_path):
 
 def test_search_prefers_rare_words_and_skips_misses():
     """Common words do not outweigh the word that matters."""
-    knowledge = KnowledgeBase()
-    assert knowledge.search("the cell backhaul", top_k=1)[0].doc_id == "kb-backhaul"
+    texts = {"a": "the cell and the other cell", "b": "a cell with slow backhaul", "c": "one cell"}
+    knowledge = KnowledgeBase([KnowledgeDocument(name, name, text) for name, text in texts.items()])
+    assert knowledge.search("the cell backhaul", top_k=1)[0].doc_id == "b"
     assert knowledge.search("zebra") == []
 
 

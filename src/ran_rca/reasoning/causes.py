@@ -3,7 +3,7 @@
 
 M1 to M7 follow the paper's sample case. The paper also counts an eighth
 candidate, M8, without describing it; here M8 is this project's own
-transport cause. R1 to R19 are not from the paper at all.
+transport cause. R1 to R45 are not from the paper at all.
 """
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ CHECK_TO_CAUSE = {
         EvidenceLayer.PHYSICAL,
         "antenna_branch",
     ),
-    # The next three can show up at any layer, so none is required.
+    # Causes that can show up at any layer have the layer UNKNOWN.
     "traffic_check": (
         "R16",
         "Traffic has almost stopped, as in a sleeping cell",
@@ -174,6 +174,162 @@ CHECK_TO_CAUSE = {
         EvidenceLayer.TRANSPORT,
         "backhaul",
     ),
+    "low_tilt_check": (
+        "R20",
+        "Too little downtilt spreads the signal too far",
+        EvidenceLayer.PHYSICAL,
+        "low_downtilt",
+    ),
+    "sector_swap_check": (
+        "R21",
+        "Users are served from the wrong direction, as with swapped sectors",
+        EvidenceLayer.PHYSICAL,
+        "swapped_sectors",
+    ),
+    "uplink_gap_check": (
+        "R22",
+        "The uplink is much weaker than the downlink",
+        EvidenceLayer.PHYSICAL,
+        "uplink_coverage",
+    ),
+    "beam_check": (
+        "R23",
+        "Repeated beam failures",
+        EvidenceLayer.PHYSICAL,
+        "beam_management",
+    ),
+    "pci_confusion_check": (
+        "R24",
+        "Two neighbors share one PCI, so handovers can go to the wrong cell",
+        EvidenceLayer.PHYSICAL,
+        "pci_confusion",
+    ),
+    "overlap_check": (
+        "R25",
+        "Too many cells are almost equally strong",
+        EvidenceLayer.PHYSICAL,
+        "overlapping_coverage",
+    ),
+    "uplink_control_check": (
+        "R26",
+        "Uplink control or random access channels are short",
+        EvidenceLayer.MAC_RLC,
+        "uplink_control_channel",
+    ),
+    "rate_cap_check": (
+        "R27",
+        "A scheduler, QoS or slice limit is reached",
+        EvidenceLayer.MAC_RLC,
+        "rate_limit",
+    ),
+    "baseband_check": (
+        "R28",
+        "Baseband processing or license capacity is used up",
+        EvidenceLayer.UNKNOWN,
+        "baseband_capacity",
+    ),
+    "cqi_check": (
+        "R29",
+        "Channel quality reports are late or too low",
+        EvidenceLayer.MAC_RLC,
+        "channel_quality_report",
+    ),
+    "rlc_check": (
+        "R30",
+        "Many RLC retransmissions",
+        EvidenceLayer.MAC_RLC,
+        "rlc_retransmission",
+    ),
+    "split_check": (
+        "R31",
+        "Too little traffic uses 5G despite a good signal",
+        EvidenceLayer.RRC,
+        "dual_connectivity_split",
+    ),
+    "balance_check": (
+        "R32",
+        "A neighbor cell has much more free capacity",
+        EvidenceLayer.RRC,
+        "load_balancing",
+    ),
+    "hardware_check": (
+        "R33",
+        "The site reports a hardware fault",
+        EvidenceLayer.UNKNOWN,
+        "hardware_fault",
+    ),
+    "temperature_check": (
+        "R34",
+        "The equipment is overheating",
+        EvidenceLayer.UNKNOWN,
+        "overheating",
+    ),
+    "power_check": (
+        "R35",
+        "The site has a power supply problem",
+        EvidenceLayer.UNKNOWN,
+        "power_supply",
+    ),
+    "software_check": (
+        "R36",
+        "Software crashes, or performance fell after an upgrade",
+        EvidenceLayer.UNKNOWN,
+        "software_fault",
+    ),
+    "son_check": (
+        "R37",
+        "Automatic optimization keeps changing settings",
+        EvidenceLayer.UNKNOWN,
+        "self_optimization",
+    ),
+    "backhaul_delay_check": (
+        "R38",
+        "High backhaul delay or jitter",
+        EvidenceLayer.TRANSPORT,
+        "backhaul_delay",
+    ),
+    "fronthaul_check": (
+        "R39",
+        "Fronthaul errors or too little capacity",
+        EvidenceLayer.TRANSPORT,
+        "fronthaul",
+    ),
+    "packet_setting_check": (
+        "R40",
+        "Wrong MTU size or QoS marking in transport",
+        EvidenceLayer.TRANSPORT,
+        "mtu_or_marking",
+    ),
+    "microwave_check": (
+        "R41",
+        "The microwave link is fading",
+        EvidenceLayer.TRANSPORT,
+        "microwave_fading",
+    ),
+    "core_check": (
+        "R42",
+        "The core network is overloaded",
+        EvidenceLayer.CORE,
+        "core_overload",
+    ),
+    "subscription_check": (
+        "R43",
+        "The speed limit of the subscription is reached",
+        EvidenceLayer.UNKNOWN,
+        "subscription_limit",
+    ),
+    "server_check": (
+        "R44",
+        "The server or its connection is slow",
+        EvidenceLayer.SERVICE,
+        "slow_server",
+    ),
+    "phone_check": (
+        "R45",
+        "The phone limits the speed",
+        EvidenceLayer.UNKNOWN,
+        "phone_limit",
+    ),
 }
 
 #: Checks this project adds to the paper's causes. They are left out of the
@@ -191,5 +347,13 @@ SYMPTOM_CHECKS = frozenset(
         "coverage_check",
         "uplink_noise_check",
         "handover_failure_check",
+        "beam_check",
+        "rlc_check",
+        "uplink_gap_check",
     }
+)
+
+#: Measured transport faults. Each says more than M8, which is only a hint.
+TRANSPORT_FAULTS = frozenset(
+    {"backhaul_check", "backhaul_delay_check", "fronthaul_check", "packet_setting_check", "microwave_check"}
 )

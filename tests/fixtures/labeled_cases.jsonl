@@ -25,3 +25,29 @@
 {"id": "made-up-r17", "label": "R17", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "configuration", "energy_saving_active": true}]}
 {"id": "made-up-r18", "label": "R18", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "configuration", "channel_bandwidth_mhz": 20, "planned_channel_bandwidth_mhz": 100}]}
 {"id": "made-up-r19", "label": "R19", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "transport", "backhaul_packet_loss_pct": 4}]}
+{"id": "made-up-r20", "label": "R20", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "mechanical_downtilt_deg": 0, "digital_tilt_deg": 1}]}
+{"id": "made-up-r21", "label": "R21", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "mechanical_azimuth_deg": 10, "ue_bearing_deg": 200}]}
+{"id": "made-up-r22", "label": "R22", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "serving_ss_sinr_db": 14, "ul_sinr_db": -5}]}
+{"id": "made-up-r23", "label": "R23", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "beam_failure_count": 5}]}
+{"id": "made-up-r24", "label": "R24", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "neighbor_pcis": [12, 40, 12]}]}
+{"id": "made-up-r25", "label": "R25", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "serving_ss_rsrp_dbm": -90, "neighbor_rsrp_dbm": [-91, -92, -89]}]}
+{"id": "made-up-r26", "label": "R26", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "prach_failure_pct": 30}]}
+{"id": "made-up-r27", "label": "R27", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "downlink_throughput_mbps": 99, "rate_limit_mbps": 100}]}
+{"id": "made-up-r28", "label": "R28", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "baseband_load_pct": 97}]}
+{"id": "made-up-r29", "label": "R29", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "cqi_age_ms": 400}]}
+{"id": "made-up-r30", "label": "R30", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "rlc_retransmission_pct": 6}]}
+{"id": "made-up-r31", "label": "R31", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "serving_ss_sinr_db": 20, "nr_traffic_share_pct": 15}]}
+{"id": "made-up-r32", "label": "R32", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "prb_utilization_pct": 85, "neighbor_prb_utilization_pct": 15}]}
+{"id": "made-up-r33", "label": "R33", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "hardware_alarm": true}]}
+{"id": "made-up-r34", "label": "R34", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "unit_temperature_c": 96}]}
+{"id": "made-up-r35", "label": "R35", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "supply_voltage_v": -41}]}
+{"id": "made-up-r36", "label": "R36", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "service", "downlink_throughput_mbps": 300, "throughput_before_upgrade_mbps": 700}]}
+{"id": "made-up-r37", "label": "R37", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "configuration", "son_change_count": 12}]}
+{"id": "made-up-r38", "label": "R38", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "transport", "backhaul_delay_ms": 55}]}
+{"id": "made-up-r39", "label": "R39", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "transport", "fronthaul_error_count": 500}]}
+{"id": "made-up-r40", "label": "R40", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "transport", "path_mtu_bytes": 1400, "required_mtu_bytes": 1600}]}
+{"id": "made-up-r41", "label": "R41", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "transport", "microwave_rx_dbm": -62, "microwave_normal_rx_dbm": -40}]}
+{"id": "made-up-r42", "label": "R42", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "core", "core_load_pct": 98}]}
+{"id": "made-up-r43", "label": "R43", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "service", "downlink_throughput_mbps": 50, "subscription_limit_mbps": 50}]}
+{"id": "made-up-r44", "label": "R44", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "service", "server_delay_ms": 450}]}
+{"id": "made-up-r45", "label": "R45", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "service", "ue_throttled": true}]}

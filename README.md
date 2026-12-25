@@ -168,12 +168,12 @@ for production use.
 | Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
 | Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
-| Added checks R1 to R19 | ✅ Done | Such as SINR, load, interference, hardware, plan and backhaul. Not from the paper; limits are rules of thumb |
+| Added checks R1 to R45 | ✅ Done | Such as SINR, load, interference, hardware, plan and backhaul. Not from the paper; limits are rules of thumb |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
-| Knowledge base | ✅ Done | 26 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
+| Knowledge base | ✅ Done | 52 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
 | Links between connected cells | ✅ Done | Uses connections you supply; it does not discover them |
 | Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood, and the [small model tried](#using-a-language-model) did not help |
@@ -198,7 +198,7 @@ for production use.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 260 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 294 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -505,7 +505,7 @@ flowchart LR
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
 | Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. Incidents of connected entities refer to each other. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport, and in your own documents if you supply a folder. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 27 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 53 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -563,7 +563,7 @@ Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
-Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, neighbor_check=False, transport_check=False, sinr_check=False, coverage_check=False
+Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, neighbor_check=False, transport_check=False, sinr_check=False, coverage_check=False, low_tilt_check=False, pci_confusion_check=False, overlap_check=False
 Supporting evidence: Serving cell downtilt and edge coverage loss
 Confidence score: 1.000 (verified=True)
 ```
@@ -692,6 +692,7 @@ data does not fire:
 | `pci_mod_collision` | `true` or `false` | M5, if the PCIs are not available |
 | `antenna_height_m`, `vertical_beamwidth_deg` | m, degrees | M3, together with `ue_distance_km` |
 | `ue_distance_km` | km | M6, M3 |
+| `ue_bearing_deg` | Degrees from north, seen from the site to the user | R21 |
 | `downlink_throughput_mbps` | Mbps | Symptom line, M7 |
 | `neighbor_throughput_mbps` | Mbps | M7 |
 | `serving_ss_sinr_db` | dB | R1, R13 |
@@ -712,6 +713,7 @@ data does not fire:
 | `energy_saving_active` | `true` or `false` | R17 |
 | `planned_` and a setting's name | As the setting | R18 |
 | `backhaul_packet_loss_pct`, `backhaul_utilization_pct` | Percent | R19 |
+| Fields for R20 to R45 | The unit is at the end of each name | See [Diagnostic Checks](#diagnostic-checks) |
 
 For M5 and M7, put the serving and neighbor values in the same record. Other
 attributes, such as azimuth, are stored but only compared with a planned value, if there is one.
@@ -733,7 +735,7 @@ M1 to M7 follow the paper's example case. The
 explanations in the "why" column are general radio knowledge, not statements from the
 paper. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
-M8 and R1 to R19. By default every check runs; use `--ordered` for the
+M8 and R1 to R45. By default every check runs; use `--ordered` for the
 paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
@@ -765,13 +767,39 @@ paper's order.
 | R17 | Energy saving active | `energy_saving_active` is `true` | Carriers or antennas may be switched off | Any |
 | R18 | Settings differ from the plan | A setting differs from its planned value | A change or mistake may have reduced performance | Any |
 | R19 | Backhaul congestion or loss | Average `backhaul_packet_loss_pct` is above 1, or average `backhaul_utilization_pct` is above 90 | Data is held up or lost behind the radio site | Transport |
+| R20 | Too little downtilt | `mechanical_downtilt_deg` plus `digital_tilt_deg` is below 2, both known | The cell reaches too far and disturbs others | Physical |
+| R21 | Swapped sectors | Users (`ue_bearing_deg`) are on average more than 90° away from `mechanical_azimuth_deg` | Users are served from behind the antenna | Physical |
+| R22 | Uplink weaker than downlink | `ul_sinr_db` is more than 15 below `serving_ss_sinr_db` | Confirmations from the phone get lost | Physical |
+| R23 | Beam failures | `beam_failure_count` is 3 or more | The phone must find a new beam each time | Physical |
+| R24 | PCI confusion | A PCI appears twice in `neighbor_pcis` | Handovers can go to the wrong cell | Physical |
+| R25 | Overlapping coverage | On average 3 or more values in `neighbor_rsrp_dbm` come within 6 dB of `serving_ss_rsrp_dbm` | No cell is clearly the strongest, so they disturb each other | Physical |
+| R26 | Uplink control or access channel shortage | `pucch_utilization_pct` is above 90, or `prach_failure_pct` is above 10 | Phones wait for access or cannot confirm data | MAC/RLC |
+| R27 | Scheduler, QoS or slice limit | `downlink_throughput_mbps` is at least 95% of `rate_limit_mbps` | The network caps the speed | MAC/RLC |
+| R28 | Baseband or license limit | `baseband_load_pct` is above 90, or `license_usage_pct` is above 95 | The site cannot handle more traffic | Any |
+| R29 | Wrong or late quality reports | `cqi_age_ms` is above 160, or `cqi` is below 7 while the SINR is 15 or more | The cell chooses the wrong data rate | MAC/RLC |
+| R30 | RLC retransmissions | `rlc_retransmission_pct` is above 2 | Data is sent again with a long delay | MAC/RLC |
+| R31 | Poor 4G/5G split | `nr_traffic_share_pct` is below 50 while the SINR is 15 or more | The faster 5G link is hardly used | RRC |
+| R32 | Poor load balancing | `prb_utilization_pct` is more than 40 above `neighbor_prb_utilization_pct` | Users stay on the busy cell | RRC |
+| R33 | Hardware fault | `hardware_alarm` is `true` | Faulty equipment transmits less or not at all | Any |
+| R34 | Overheating | `unit_temperature_c` is above 85 | Hot equipment lowers its power | Any |
+| R35 | Power supply problem | `on_battery` is `true`, or `supply_voltage_v` is below 43 | The site may switch off carriers | Any |
+| R36 | Software fault or failed upgrade | `software_crashed` is `true`, or throughput is over 20% below `throughput_before_upgrade_mbps` | Restarts or bugs reduce performance | Any |
+| R37 | Optimization functions in conflict | `son_change_count` is 5 or more | Settings never become stable | Any |
+| R38 | Backhaul delay or jitter | `backhaul_delay_ms` is above 20, or `backhaul_jitter_ms` is above 5 | TCP slows down | Transport |
+| R39 | Fronthaul problem | `fronthaul_error_count` is 10 or more, or `fronthaul_utilization_pct` is above 90 | Radio data is lost inside the site | Transport |
+| R40 | Wrong MTU or QoS marking | `path_mtu_bytes` is below `required_mtu_bytes`, or `dscp` differs from `expected_dscp` | Packets are split, dropped or delayed | Transport |
+| R41 | Microwave fading | `microwave_rx_dbm` is more than 10 below `microwave_normal_rx_dbm` | The link must use a slower rate | Transport |
+| R42 | Core overload | `core_load_pct` is above 90 | Traffic waits in the core network | Core |
+| R43 | Subscription limit | `downlink_throughput_mbps` is at least 95% of `subscription_limit_mbps` | The user gets the speed that was paid for | Any |
+| R44 | Slow server or TCP problems | `server_delay_ms` is above 200, or `tcp_retransmission_pct` is above 2 | The problem is outside the mobile network | Service |
+| R45 | Phone limits | `ue_throttled` is `true`, or throughput is at least 95% of `ue_max_throughput_mbps` | The phone cannot go faster | Any |
 
-**R1 to R19 are this project's own**, with rules of thumb as limits. Tune them for your
+**R1 to R45 are this project's own**, with rules of thumb as limits. Tune them for your
 network in the [settings file](configs/pipeline.yaml). They appear in a report only if the
 value was measured, and `--ordered` leaves them out because they are not on the paper's
 path.
 
-R1, R2, R3, R5, R6, R9 and R11 are often effects of another fault. For example, too much downtilt lowers
+R1, R2, R3, R5, R6, R9, R11, R22, R23 and R30 are often effects of another fault. For example, too much downtilt lowers
 the SINR. They therefore rank below a root cause that was found and do not lower its score.
 If one of them is the only finding, look for what is behind it.
 
@@ -802,7 +830,8 @@ seen", are skipped. With `--ordered`, text does not add causes. Add your own phr
 language, under `text_phrases` in the [settings file](configs/pipeline.yaml).
 
 M8 only shows that transport evidence is present, not that the transport network is
-faulty. Treat it as a prompt to look there. If backhaul data shows a fault, R19 replaces it.
+faulty. Treat it as a prompt to look there. If transport data shows a fault, R19 or R38 to R41
+replaces it.
 
 If no check fires, the pipeline returns a low-confidence `M0` (undetermined)
 result instead of guessing. To tune the numeric thresholds, pass a
@@ -815,10 +844,24 @@ This is an overview of what can lower a cell's throughput. It is general radio n
 knowledge, not taken from the paper. It covers the usual causes but cannot be complete,
 because equipment and sites differ.
 
-The project can detect 29 of these 61 causes if the matching data is supplied, 4 of them
-only by comparing a setting with its planned value. For another 6, it gives a hint: it
-sees the effect but cannot tell which of several causes is behind it. The remaining 26 are
-not covered. The code shows which [check](#diagnostic-checks) is used.
+The project has a check for 55 of these 61 causes. For the other 6, it gives a hint: it sees
+the effect but cannot tell which of several causes is behind it. The code shows which
+[check](#diagnostic-checks) is used.
+
+> **A check is not proof that a cause can be found in practice.** Each one needs its own
+> data, and ordinary cell counters do not include everything. The checks have only been
+> tested with made-up cases.
+
+| Data source | Needed for |
+|---|---|
+| Cell counters and drive tests | Most of M1 to M7, R1 to R16 and R20 to R32 |
+| Planning data | R14, R18, R21 and R32 |
+| Equipment alarms and site monitoring | R10, R17, R28 and R33 to R37 |
+| Transport monitoring | M8, R19 and R38 to R41 |
+| Core, subscription, server or phone data | R27 and R42 to R45 |
+
+R10, R17, R33 and parts of R35, R36 and R45 only pass on what another system reports. They
+bring the information together but do not find anything new.
 
 **Coverage and antenna**
 
@@ -826,23 +869,23 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 |---|---|
 | Too much downtilt | M3 |
 | Overshooting cell | M6 |
-| Too little downtilt | – |
+| Too little downtilt | R20 |
 | Coverage holes, cell edge or indoor loss | R6 |
 | Blocking by buildings or trees | R6, as a hint only |
 | Wrong azimuth or height | R18, if the plan is supplied |
-| Swapped sectors or feeders | – |
+| Swapped sectors or feeders | R21 |
 | Low transmit or reference signal power | R18, if the plan is supplied |
-| Uplink weaker than downlink | – |
-| Poor beam settings, beam failure or slow beam switching | – |
+| Uplink weaker than downlink | R22 |
+| Poor beam settings, beam failure or slow beam switching | R23 |
 
 **Interference**
 
 | Cause | Detected by |
 |---|---|
 | PCI collision (same PCI mod 30) | M5 |
-| Other PCI conflicts or confusion | – |
+| Other PCI conflicts or confusion | R24 |
 | Neighbor cells on the same frequency under high load | R9, as a hint only |
-| Overlapping coverage (pilot pollution) | – |
+| Overlapping coverage (pilot pollution) | R25 |
 | TDD cells out of sync | R10 |
 | TDD cells with different uplink and downlink patterns | R18, if the plan is supplied |
 | Atmospheric ducting from distant cells | R9, as a hint only |
@@ -856,9 +899,9 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 | Too few resource blocks per user | M1 |
 | Too many active users | R7 |
 | Shortage of downlink control channel (PDCCH) | R8 |
-| Shortage of uplink control or random access channels (PUCCH, PRACH) | – |
-| Scheduler, QoS or slice limits | – |
-| Baseband processing or license limits | – |
+| Shortage of uplink control or random access channels (PUCCH, PRACH) | R26 |
+| Scheduler, QoS or slice limits | R27 |
+| Baseband processing or license limits | R28 |
 
 **Link quality and MIMO**
 
@@ -868,10 +911,10 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 | High block error rate, many retransmissions | R2 |
 | Low MIMO rank | R3 |
 | Low modulation (MCS) or poor link adaptation | R13 |
-| Wrong or late channel quality reports | – |
+| Wrong or late channel quality reports | R29 |
 | Carrier aggregation or dual connectivity not added, or dropped | R14 |
-| RLC retransmissions | – |
-| Poor split of traffic between 4G and 5G | – |
+| RLC retransmissions | R30 |
+| Poor split of traffic between 4G and 5G | R31 |
 
 **Mobility**
 
@@ -883,7 +926,7 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 | A faster neighbor cell is not used | M7 |
 | Late, early or wrong-cell handovers | R11 |
 | Missing neighbor relations | R12 |
-| Poor load balancing between cells | – |
+| Poor load balancing between cells | R32 |
 
 **Hardware and software**
 
@@ -891,11 +934,11 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 |---|---|
 | High VSWR from damaged cables, connectors or water | R4 |
 | Failed antenna branch | R15 |
-| Faulty radio unit, amplifier or baseband unit | – |
-| Overheating or fan failure | – |
-| Power supply problems | – |
+| Faulty radio unit, amplifier or baseband unit | R33 |
+| Overheating or fan failure | R34 |
+| Power supply problems | R35 |
 | Sleeping cell that raises no alarm | R16 |
-| Software bug or failed upgrade | – |
+| Software bug or failed upgrade | R36 |
 
 **Configuration**
 
@@ -904,7 +947,7 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 | Wrong bandwidth, bandwidth part, numerology or TDD pattern | R18, if the plan is supplied |
 | Settings changed by mistake, or different from the plan | R18 |
 | Energy saving that switches off carriers or antennas | R17 |
-| Automatic optimization functions working against each other | – |
+| Automatic optimization functions working against each other | R37 |
 
 **Transport**
 
@@ -912,19 +955,19 @@ not covered. The code shows which [check](#diagnostic-checks) is used.
 |---|---|
 | Transport evidence next to a radio problem | M8, as a hint only |
 | Backhaul congestion or packet loss | R19 |
-| Backhaul delay or jitter | – |
-| Fronthaul errors or too little capacity | – |
-| Wrong MTU size or QoS marking | – |
-| Microwave link fading in rain | – |
+| Backhaul delay or jitter | R38 |
+| Fronthaul errors or too little capacity | R39 |
+| Wrong MTU size or QoS marking | R40 |
+| Microwave link fading in rain | R41 |
 
 **Outside the RAN, but similar to the user**
 
 | Cause | Detected by |
 |---|---|
-| Core network overload | – |
-| Subscription speed limit | – |
-| Slow server or TCP problems | – |
-| Phone limits, overheating or battery saving | – |
+| Core network overload | R42 |
+| Subscription speed limit | R43 |
+| Slow server or TCP problems | R44 |
+| Phone limits, overheating or battery saving | R45 |
 
 ## Understanding the Output
 
@@ -1076,7 +1119,7 @@ It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It
 `--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
 rules with and without a language model.
 
-The bundled file has 27 made-up cases, each with one obvious fault. The pipeline gets
+The bundled file has 53 made-up cases, each with one obvious fault. The pipeline gets
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
@@ -1371,6 +1414,7 @@ LLM-enabled-RCA-for-RAN/
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
+│       │   ├── entries.py        # More built-in entries, for R20 to R45
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
@@ -1408,7 +1452,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R19
+    ├── test_added_checks.py      # Checks R1 to R45
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

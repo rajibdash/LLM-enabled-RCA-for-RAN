@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Checks this project adds to the paper's causes (R1 to R19).
+"""Checks this project adds to the paper's causes (R1 to R45).
 
 Each one reads a common counter, alarm state or planning value. A check
 without data is left out of the result, so that "False" always means that the
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from dataclasses import replace
 from statistics import mean
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from ran_rca.reasoning.checks import DiagnosticThresholds
 
 _PERCENT = (0.0, 100.0)
+_POSITIVE = (0.0, math.inf)
 
 #: Records name the planned value of a setting with this prefix, for example
 #: ``planned_mechanical_downtilt_deg``.
@@ -53,45 +55,193 @@ _LIMITS = (
         "handover_failure_check", "handover_failure_pct", mean, "above", "high_handover_failure_pct", _PERCENT
     ),
     _Limit("neighbor_list_check", "missing_neighbor_count", max, "at least", "missing_neighbor_limit"),
+    # Several lines for one check mean that any of them is enough.
+    _Limit("backhaul_check", "backhaul_packet_loss_pct", mean, "above", "high_backhaul_loss_pct", _PERCENT),
+    _Limit(
+        "backhaul_check", "backhaul_utilization_pct", mean, "above", "high_backhaul_utilization_pct", _PERCENT
+    ),
+    _Limit("beam_check", "beam_failure_count", max, "at least", "frequent_beam_failure_count"),
+    _Limit(
+        "uplink_control_check", "pucch_utilization_pct", mean, "above", "high_pucch_utilization_pct", _PERCENT
+    ),
+    _Limit("uplink_control_check", "prach_failure_pct", mean, "above", "high_prach_failure_pct", _PERCENT),
+    _Limit("baseband_check", "baseband_load_pct", mean, "above", "high_baseband_load_pct", _PERCENT),
+    _Limit("baseband_check", "license_usage_pct", mean, "above", "high_license_usage_pct", _POSITIVE),
+    _Limit("cqi_check", "cqi_age_ms", mean, "above", "high_cqi_age_ms", _POSITIVE),
+    _Limit("rlc_check", "rlc_retransmission_pct", mean, "above", "high_rlc_retransmission_pct", _PERCENT),
+    _Limit("temperature_check", "unit_temperature_c", max, "above", "high_temperature_c", (-60, 200)),
+    _Limit("son_check", "son_change_count", max, "at least", "frequent_son_change_count"),
+    _Limit("backhaul_delay_check", "backhaul_delay_ms", mean, "above", "high_backhaul_delay_ms", _POSITIVE),
+    _Limit("backhaul_delay_check", "backhaul_jitter_ms", mean, "above", "high_backhaul_jitter_ms", _POSITIVE),
+    _Limit("fronthaul_check", "fronthaul_error_count", max, "at least", "fronthaul_error_limit"),
+    _Limit(
+        "fronthaul_check",
+        "fronthaul_utilization_pct",
+        mean,
+        "above",
+        "high_fronthaul_utilization_pct",
+        _PERCENT,
+    ),
+    _Limit("core_check", "core_load_pct", mean, "above", "high_core_load_pct", _PERCENT),
+    _Limit("server_check", "server_delay_ms", mean, "above", "high_server_delay_ms", _POSITIVE),
+    _Limit("server_check", "tcp_retransmission_pct", mean, "above", "high_tcp_retransmission_pct", _PERCENT),
+)
+
+
+#: Alarm states and other yes/no reports from the equipment.
+_FLAGS = (
+    ("sync_check", "sync_lost"),
+    ("energy_saving_check", "energy_saving_active"),
+    ("hardware_check", "hardware_alarm"),
+    ("power_check", "on_battery"),
+    ("software_check", "software_crashed"),
+    ("phone_check", "ue_throttled"),
 )
 
 
 def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> dict[str, bool]:
     """Run every added check that has data."""
-    checks: dict[str, bool] = {}
+    found: list[tuple[str, bool | None]] = []
     for item in _LIMITS:
         low, high = item.valid
-        if values := [v for v in numeric_values(group, item.attribute) if low <= v <= high]:
+        if values := _values(group, item.attribute, low, high):
             value, limit = item.combine(values), getattr(thresholds, item.threshold)
-            checks[item.check] = {
-                "below": value < limit,
-                "above": value > limit,
-                "at least": value >= limit,
-            }[item.bad_if]
-    for check, attribute in (("sync_check", "sync_lost"), ("energy_saving_check", "energy_saving_active")):
+            bad = {"below": value < limit, "above": value > limit, "at least": value >= limit}
+            found.append((item.check, bad[item.bad_if]))
+    for check, attribute in _FLAGS:
         if states := truth_values(group, attribute):
-            checks[check] = any(states)
-
-    results = {
-        "link_adaptation_check": _slow_despite_good_signal(group, thresholds),
-        "carrier_check": _carriers_missing(group),
-        "branch_check": _branches_differ(group, thresholds.branch_imbalance_db),
-        "traffic_check": _traffic_collapsed(group, thresholds.low_traffic_pct),
-        "backhaul_check": _backhaul_congested(group, thresholds),
-    }
-    checks.update({name: result for name, result in results.items() if result is not None})
+            found.append((check, any(states)))
+    found += [
+        ("link_adaptation_check", _slow_despite_good_signal(group, "dl_mcs", thresholds.low_mcs, thresholds)),
+        ("cqi_check", _slow_despite_good_signal(group, "cqi", thresholds.low_cqi, thresholds)),
+        ("split_check", _slow_despite_good_signal(
+            group, "nr_traffic_share_pct", thresholds.low_nr_share_pct, thresholds
+        )),
+        ("carrier_check", _carriers_missing(group)),
+        ("branch_check", _branches_differ(group, thresholds.branch_imbalance_db)),
+        ("traffic_check", _traffic_collapsed(group, thresholds.low_traffic_pct)),
+        ("low_tilt_check", _too_little_tilt(group, thresholds.low_total_downtilt_deg)),
+        ("sector_swap_check", _served_from_behind(group, thresholds.wrong_direction_deg)),
+        ("uplink_gap_check", _gap_above(
+            group, "serving_ss_sinr_db", "ul_sinr_db", thresholds.uplink_gap_db
+        )),
+        ("balance_check", _gap_above(
+            group, "prb_utilization_pct", "neighbor_prb_utilization_pct", thresholds.load_gap_pct
+        )),
+        ("microwave_check", _gap_above(
+            group, "microwave_normal_rx_dbm", "microwave_rx_dbm", thresholds.microwave_fade_db
+        )),
+        ("pci_confusion_check", _neighbors_share_pci(group)),
+        ("overlap_check", _no_dominant_cell(group, thresholds)),
+        ("rate_cap_check", _limit_reached(group, "rate_limit_mbps", thresholds.near_limit_pct)),
+        ("subscription_check", _limit_reached(group, "subscription_limit_mbps", thresholds.near_limit_pct)),
+        ("phone_check", _limit_reached(group, "ue_max_throughput_mbps", thresholds.near_limit_pct)),
+        ("power_check", _low_voltage(group, thresholds.low_supply_voltage_v)),
+        ("software_check", _slower_since_upgrade(group, thresholds.upgrade_loss_pct)),
+        ("packet_setting_check", _wrong_packet_settings(group)),
+    ]
+    checks: dict[str, bool] = {}
+    for name, result in found:
+        if result is not None:
+            checks[name] = checks.get(name, False) or result
     if (differences := find_plan_differences(group)) is not None:
         checks["plan_check"] = bool(differences)
     return checks
 
 
-def _slow_despite_good_signal(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
-    """Low modulation is normal with a poor signal, but not with a good one."""
-    sinr = numeric_values(group, "serving_ss_sinr_db")
-    mcs = [v for v in numeric_values(group, "dl_mcs") if 0 <= v <= 31]
-    if not sinr or not mcs:
+def _values(group: EvidenceGroup, key: str, low: float = 0.0, high: float = math.inf) -> list[float]:
+    """Collect the numbers of one attribute that lie in the valid range."""
+    return [v for v in numeric_values(group, key) if low <= v <= high]
+
+
+def _slow_despite_good_signal(
+    group: EvidenceGroup, attribute: str, limit: float, thresholds: DiagnosticThresholds
+) -> bool | None:
+    """A low value is normal with a poor signal, but not with a good one."""
+    sinr, values = numeric_values(group, "serving_ss_sinr_db"), _values(group, attribute)
+    if not sinr or not values:
         return None
-    return mean(sinr) >= thresholds.good_sinr_db and mean(mcs) < thresholds.low_mcs
+    return mean(sinr) >= thresholds.good_sinr_db and mean(values) < limit
+
+
+def _gap_above(group: EvidenceGroup, first: str, second: str, limit: float) -> bool | None:
+    """True if the first value exceeds the second by more than ``limit``."""
+    high, low = numeric_values(group, first), numeric_values(group, second)
+    return mean(high) - mean(low) > limit if high and low else None
+
+
+def _limit_reached(group: EvidenceGroup, attribute: str, near_pct: float) -> bool | None:
+    """True if the user gets nearly all that a speed limit allows."""
+    speed, limits = _values(group, "downlink_throughput_mbps"), _values(group, attribute)
+    return mean(speed) >= min(limits) * near_pct / 100 if speed and limits and min(limits) > 0 else None
+
+
+def _too_little_tilt(group: EvidenceGroup, limit: float) -> bool | None:
+    """Needs both tilts, because one that is missing could be the larger."""
+    by_entity: dict[str, list[Evidence]] = {}
+    for evidence in group.evidences:
+        by_entity.setdefault(evidence.entity_id, []).append(evidence)
+    totals = []
+    for evidences in by_entity.values():
+        single = _group(evidences)
+        mechanical = _values(single, "mechanical_downtilt_deg", -90, 90)
+        digital = _values(single, "digital_tilt_deg", -90, 90)
+        if mechanical and digital:
+            totals.append(max(mechanical) + max(digital))
+    return min(totals) < limit if totals else None
+
+
+def _served_from_behind(group: EvidenceGroup, limit: float) -> bool | None:
+    """Compare where the users are with where the antenna points."""
+    azimuths = {e.entity_id: v[0] for e in group.evidences if (v := _one(e, "mechanical_azimuth_deg"))}
+    angles = []
+    for evidence in group.evidences:
+        bearing = _one(evidence, "ue_bearing_deg")
+        if bearing and evidence.entity_id in azimuths:
+            turn = abs(bearing[0] - azimuths[evidence.entity_id]) % 360
+            angles.append(min(turn, 360 - turn))
+    return mean(angles) > limit if angles else None
+
+
+def _neighbors_share_pci(group: EvidenceGroup) -> bool | None:
+    """True if a record lists the same PCI for two neighbors."""
+    lists = [_one(e, "neighbor_pcis") for e in group.evidences]
+    return any(len(set(pcis)) < len(pcis) for pcis in lists) if any(lists) else None
+
+
+def _no_dominant_cell(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Count the neighbors that are about as strong as the serving cell."""
+    counts = []
+    for evidence in group.evidences:
+        serving, neighbors = _one(evidence, "serving_ss_rsrp_dbm"), _one(evidence, "neighbor_rsrp_dbm")
+        if serving and neighbors:
+            counts.append(sum(n >= serving[0] - thresholds.overlap_margin_db for n in neighbors))
+    return mean(counts) >= thresholds.overlapping_neighbor_limit if counts else None
+
+
+def _low_voltage(group: EvidenceGroup, limit: float) -> bool | None:
+    """Sites often run on -48 V, so the sign is ignored."""
+    volts = [abs(v) for v in numeric_values(group, "supply_voltage_v")]
+    return min(volts) < limit if volts else None
+
+
+def _slower_since_upgrade(group: EvidenceGroup, limit_pct: float) -> bool | None:
+    """Compare the throughput with the value before the last upgrade."""
+    now = _values(group, "downlink_throughput_mbps")
+    before = _values(group, "throughput_before_upgrade_mbps")
+    return mean(now) < mean(before) * (1 - limit_pct / 100) if now and before else None
+
+
+def _wrong_packet_settings(group: EvidenceGroup) -> bool | None:
+    """Check the packet size and the priority marking on the transport path."""
+    results = []
+    size, needed = _values(group, "path_mtu_bytes", 1), _values(group, "required_mtu_bytes", 1)
+    if size and needed:
+        results.append(min(size) < max(needed))
+    marking, expected = _values(group, "dscp", 0, 63), _values(group, "expected_dscp", 0, 63)
+    if marking and expected:
+        results.append(set(marking) != set(expected))
+    return any(results) if results else None
 
 
 def _carriers_missing(group: EvidenceGroup) -> bool | None:
@@ -103,13 +253,8 @@ def _carriers_missing(group: EvidenceGroup) -> bool | None:
 
 def _branches_differ(group: EvidenceGroup, limit: float) -> bool | None:
     """The branches of one antenna should receive about equally well."""
-    spreads = []
-    for evidence in group.evidences:
-        levels = evidence.get("branch_rssi_dbm")
-        if isinstance(levels, (list, tuple)):
-            numbers = numeric_values(_group([_with(evidence, "level", v) for v in levels]), "level")
-            if len(numbers) > 1:
-                spreads.append(max(numbers) - min(numbers))
+    levels = [_one(evidence, "branch_rssi_dbm") for evidence in group.evidences]
+    spreads = [max(values) - min(values) for values in levels if len(values) > 1]
     return max(spreads) > limit if spreads else None
 
 
@@ -118,18 +263,6 @@ def _traffic_collapsed(group: EvidenceGroup, limit_pct: float) -> bool | None:
     traffic = [v for v in numeric_values(group, "cell_traffic_gb") if v >= 0]
     usual = [v for v in numeric_values(group, "usual_cell_traffic_gb") if v > 0]
     return mean(traffic) < mean(usual) * limit_pct / 100 if traffic and usual else None
-
-
-def _backhaul_congested(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
-    """Lost packets or a full link both show congestion."""
-    loss = [v for v in numeric_values(group, "backhaul_packet_loss_pct") if 0 <= v <= 100]
-    usage = [v for v in numeric_values(group, "backhaul_utilization_pct") if 0 <= v <= 100]
-    if not loss and not usage:
-        return None
-    return bool(
-        (loss and mean(loss) > thresholds.high_backhaul_loss_pct)
-        or (usage and mean(usage) > thresholds.high_backhaul_utilization_pct)
-    )
 
 
 def find_plan_differences(group: EvidenceGroup) -> list[str] | None:
@@ -167,8 +300,9 @@ def _group(evidences: list[Evidence]) -> EvidenceGroup:
     return EvidenceGroup(entity_id="", evidences=evidences)
 
 
-def _with(evidence: Evidence, name: str, value: Any) -> Evidence:
-    """Copy where and when of an evidence item, with a single attribute."""
-    return Evidence(
-        evidence.source, evidence.evidence_type, evidence.entity_id, evidence.timestamp, {name: value}
-    )
+def _one(evidence: Evidence, key: str) -> list[float]:
+    """Return the usable numbers of one attribute in one record. The value
+    can be a single number or a list."""
+    raw = evidence.get(key)
+    items = raw if isinstance(raw, (list, tuple)) else [raw]
+    return numeric_values(_group([replace(evidence, attributes={key: item}) for item in items]), key)
