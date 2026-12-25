@@ -99,6 +99,7 @@ class ReasoningEngine:
                     score=1.0,  # base score; refined during ranking/validation
                     supporting_evidence=supporting,
                     checks=dict(checks),
+                    check=check_name,
                     references=self._references(description),
                 )
             )

@@ -211,7 +211,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 298 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 300 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -583,10 +583,12 @@ Incident demo — Root Cause Analysis
 Affected: cell-0
 Period: 2026-01-01T00:00:05+00:00 to 2026-01-01T00:00:10+00:00
 Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold
+Checks that fired: downtilt_check
+Checks that did not fire: speed_check, low_rb_check, handover_check, distance_check, interference_check, neighbor_check, transport_check, sinr_check, coverage_check, low_tilt_check, pci_confusion_check, overlap_check
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
-Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, neighbor_check=False, transport_check=False, sinr_check=False, coverage_check=False, low_tilt_check=False, pci_confusion_check=False, overlap_check=False
+Found by: downtilt_check
 Supporting evidence: Serving cell downtilt and edge coverage loss
 Confidence score: 1.000 (verified=True)
 ```
@@ -995,10 +997,11 @@ bring the information together but do not find anything new.
 ## Understanding the Output
 
 Each report starts with the affected entity, the period covered and the throughput
-symptom, if throughput was supplied. Each candidate then includes:
+symptom, if throughput was supplied. It then lists once which checks fired and which did
+not, so you can see what was ruled out. Each candidate includes:
 
 - **Root cause candidate:** the code and description of the suspected cause
-- **Diagnostic checks:** the result of every check, including those that ruled causes out
+- **Found by:** the check behind the cause; missing if only text or a language model suggested it
 - **Supporting evidence:** titles of the knowledge base entries behind the cause
 - **Contradicting evidence:** reasons to doubt it, shown only when there are any
 - **Confidence score:** a value from 0 to 1, and whether the candidate was verified
@@ -1048,22 +1051,24 @@ The result keeps all three candidates and shows that the evidence is ambiguous:
 Incident ambiguous — Root Cause Analysis
 Affected: cell-7
 Period: 2026-01-01T00:00:00+00:00 to 2026-01-01T00:00:00+00:00
+Checks that fired: speed_check, low_rb_check, handover_check
+Checks that did not fire: distance_check, downtilt_check, interference_check, neighbor_check, transport_check
 
 #1 (score=0.700)
 Root cause candidate M4: Excessive UE mobility speed degrades throughput
-Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, neighbor_check=False, transport_check=False
+Found by: speed_check
 Supporting evidence: Frequent handovers and mobility-driven degradation
 Confidence score: 0.700 (verified=True)
 
 #2 (score=0.700)
 Root cause candidate M1: Insufficient scheduled resource blocks
-Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, neighbor_check=False, transport_check=False
+Found by: low_rb_check
 Supporting evidence: Insufficient scheduled resource blocks
 Confidence score: 0.700 (verified=True)
 
 #3 (score=0.500)
 Root cause candidate M2: Frequent handovers destabilize the connection
-Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, neighbor_check=False, transport_check=False
+Found by: handover_check
 Supporting evidence: Frequent handovers and mobility-driven degradation
 Contradicting evidence: No direct evidence observed at layer 'rrc'
 Confidence score: 0.500 (verified=False)
@@ -1368,13 +1373,13 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Tests use made-up and sample data only | Real data may reveal other problems |
-| The full list of checks appears in every candidate | Reports become long when much data is supplied |
 
 **Recently fixed**
 
 | Issue | Fix |
 |---|---|
 | Checks that describe the same fault lowered each other's score | They now [support each other](#understanding-the-output) |
+| The full list of checks appeared in every candidate | Listed once per report |
 | Antenna height was ignored | Used to rule out downtilt for users within or below the beam |
 | Each run handled one batch of input | `--follow` reads a continuous feed |
 | The language model settings file was not read by any code | Used by `--llm-config` |

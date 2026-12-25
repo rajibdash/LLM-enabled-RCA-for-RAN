@@ -131,11 +131,19 @@ class RootCauseHypothesis:
     #: The language model's reason. Kept apart from the evidence, because
     #: nothing checks whether it is true.
     model_reason: str = ""
+    #: Name of the check that found this cause; empty if none did.
+    check: str = ""
 
-    def explain(self) -> str:
-        """Produce a short, explainable-output style summary."""
+    def explain(self, with_checks: bool = True) -> str:
+        """Produce a short, explainable-output style summary.
+
+        ``with_checks=False`` leaves out the list of all checks, for reports
+        that already show it.
+        """
         lines = [f"Root cause candidate {self.code}: {self.description}"]
-        if self.checks:
+        if self.check:
+            lines.append(f"Found by: {self.check}")
+        if self.checks and with_checks:
             checks_str = ", ".join(f"{k}={v}" for k, v in self.checks.items())
             lines.append(f"Diagnostic checks: {checks_str}")
         if self.supporting_evidence:
@@ -183,9 +191,15 @@ class RCAResult:
             lines.append(f"Symptom: {self.symptom}")
         if self.related_incidents:
             lines.append(f"Related incidents: {', '.join(self.related_incidents)}")
+        # Every candidate comes from the same checks, so they are listed once.
+        checks = self.ranked_hypotheses[0].checks
+        for title, wanted in (("Checks that fired", True), ("Checks that did not fire", False)):
+            names = [name for name, fired in checks.items() if fired is wanted]
+            if checks:
+                lines.append(f"{title}: {', '.join(names) or 'none'}")
         for rank, hyp in enumerate(self.ranked_hypotheses, start=1):
             lines.append(f"\n#{rank} (score={hyp.score:.3f})")
-            lines.append(hyp.explain())
+            lines.append(hyp.explain(with_checks=False))
         return "\n".join(lines)
 
     def to_dict(self) -> dict[str, Any]:
