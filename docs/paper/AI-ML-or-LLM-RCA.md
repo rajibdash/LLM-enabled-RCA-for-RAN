@@ -564,6 +564,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
+    ├── test_added_checks.py      # Checks R1 to R5
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

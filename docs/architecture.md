@@ -97,7 +97,9 @@ The `ReasoningEngine`:
    `EvidenceGroup` (`run_diagnostic_checks`) — e.g. `speed_check`,
    `low_rb_check`, `handover_check`, `distance_check`, `downtilt_check`,
    `interference_check`, `neighbor_check`, `transport_check` — directly mirroring the
-   SEKA-FT decision-path-control checks from Section 4.2.
+   SEKA-FT decision-path-control checks from Section 4.2. Five more checks
+   (`sinr_check`, `bler_check`, `rank_check`, `vswr_check`, `rlf_check`) are this
+   project's own. They run only when measured and are left out of the ordered path.
 2. Generates one `RootCauseHypothesis` per positive check
    (`generate_hypotheses`), grounding each in supporting knowledge-base
    documents, with a safe fallback "undetermined cause" hypothesis when no

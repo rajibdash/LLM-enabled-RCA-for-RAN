@@ -29,6 +29,11 @@ _PHRASES = {
     rf"|(?:down)?tilt(?:ed)?{_GAP}?too (?:large|high|steep|low|far down)",
     "interference_check": r"pci (?:mod(?:ulo)?[- ]?\d* )?(?:collision|conflict|confusion|clash)",
     "neighbor_check": rf"neighbou?r(?:ing)? cell{_GAP}(?:better|stronger|faster)",
+    "sinr_check": r"(?:low|poor|bad) sinr",
+    "bler_check": r"(?:high|excessive) (?:bler|block error rate)",
+    "rank_check": r"(?:low|poor) (?:mimo )?rank|rank[ -](?:1|one) only",
+    "vswr_check": r"(?:high|excessive) vswr|vswr (?:alarm|too high|over threshold)",
+    "rlf_check": r"radio link failures?|rlfs?",
     "transport_check": rf"(?:backhaul|fronthaul|midhaul|transport|microwave){_GAP}"
     r"(?:congestion|congested|down|failure|failed|fault|degraded|degradation|outage|saturated|overloaded"
     r"|packet loss)",

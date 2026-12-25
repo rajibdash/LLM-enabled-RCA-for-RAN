@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ran_rca.common.models import EvidenceGroup, RootCauseHypothesis
+from ran_rca.reasoning.causes import CHECK_TO_CAUSE, SYMPTOM_CHECKS
 
 
 @dataclass
@@ -38,7 +39,9 @@ def verify_hypothesis(
     - Rejects the hypothesis if none of its ``checks`` is positive.
     - Penalizes the score for every *other* check that also fired, since
       multiple simultaneous positive checks indicate ambiguous evidence
-      that should lower confidence in any single explanation.
+      that should lower confidence in any single explanation. Effects such
+      as low SINR do not lower the score of a root cause, but a root cause
+      does lower theirs.
     - Flags a contradiction if the evidence group has no evidence at all
       for the hypothesis' declared layer.
     """
@@ -57,7 +60,9 @@ def verify_hypothesis(
     # More than one simultaneous positive check reduces confidence in any
     # single hypothesis (ambiguous evidence), matching the paper's note
     # that overlapping RSRP/SINR/neighbor-cell patterns can confuse causes.
-    ambiguity_penalty = scoring.ambiguity_penalty * max(0, len(positive_checks) - 1)
+    is_symptom = any(CHECK_TO_CAUSE[name][0] == hypothesis.code for name in SYMPTOM_CHECKS)
+    competing = positive_checks if is_symptom else [n for n in positive_checks if n not in SYMPTOM_CHECKS]
+    ambiguity_penalty = scoring.ambiguity_penalty * max(0, len(competing) - 1)
 
     layer_evidence = group.by_layer(hypothesis.layer)
     if not layer_evidence and hypothesis.layer.value != "unknown":

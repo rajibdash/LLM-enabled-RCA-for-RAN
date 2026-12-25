@@ -40,6 +40,13 @@ class DiagnosticThresholds:
     overshoot_distance_km: float = 1.0
     #: Compared with mechanical plus digital tilt.
     aggressive_downtilt_deg: float = 20.0
+    # Limits for the checks this project adds. They are common rules of thumb,
+    # not values from the paper.
+    low_sinr_db: float = 0.0
+    high_bler_pct: float = 20.0
+    low_mimo_rank: float = 1.5
+    high_vswr: float = 1.5
+    frequent_rlf_count: int = 3
 
 
 def _numeric_values(group: EvidenceGroup, key: str) -> list[float]:
@@ -171,6 +178,28 @@ def describe_symptom(
     return f"Lowest downlink throughput {lowest:g} Mbps, {relation} the {target:g} Mbps threshold"
 
 
+def _added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> dict[str, bool]:
+    """Run the checks this project adds to the paper's causes.
+
+    A check without data is left out, so that "False" always means that the
+    value was measured and is fine.
+    """
+    checks: dict[str, bool] = {}
+    # These values vary from moment to moment, so the average counts.
+    if sinr := _numeric_values(group, "serving_ss_sinr_db"):
+        checks["sinr_check"] = sum(sinr) / len(sinr) < thresholds.low_sinr_db
+    if bler := [v for v in _numeric_values(group, "dl_bler_pct") if 0 <= v <= 100]:
+        checks["bler_check"] = sum(bler) / len(bler) > thresholds.high_bler_pct
+    if rank := [v for v in _numeric_values(group, "mimo_rank") if v >= 1]:
+        checks["rank_check"] = sum(rank) / len(rank) < thresholds.low_mimo_rank
+    # One bad value is enough here. A VSWR below 1 is physically impossible.
+    if vswr := [v for v in _numeric_values(group, "vswr") if v >= 1]:
+        checks["vswr_check"] = max(vswr) > thresholds.high_vswr
+    if failures := _numeric_values(group, "rlf_count"):
+        checks["rlf_check"] = max(failures) >= thresholds.frequent_rlf_count
+    return checks
+
+
 def run_diagnostic_checks(
     group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
 ) -> dict[str, bool]:
@@ -207,4 +236,5 @@ def run_diagnostic_checks(
     layers = group.covered_layers()
     checks["transport_check"] = len(layers) > 1 and EvidenceLayer.TRANSPORT in layers
 
+    checks.update(_added_checks(group, thresholds))
     return checks

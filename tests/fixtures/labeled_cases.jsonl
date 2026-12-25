@@ -6,3 +6,8 @@
 {"id": "made-up-m6", "label": "M6", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "ue_distance_km": 2.4}]}
 {"id": "made-up-m7", "label": "M7", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "downlink_throughput_mbps": 300, "neighbor_throughput_mbps": 700}]}
 {"id": "made-up-m8", "label": "M8", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": ["physical", "transport"], "description": "Backhaul link degraded"}]}
+{"id": "made-up-r1", "label": "R1", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "serving_ss_sinr_db": -4}]}
+{"id": "made-up-r2", "label": "R2", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "dl_bler_pct": 35}]}
+{"id": "made-up-r3", "label": "R3", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "mimo_rank": 1}]}
+{"id": "made-up-r4", "label": "R4", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "vswr": 2.3}]}
+{"id": "made-up-r5", "label": "R5", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "rlf_count": 6}]}

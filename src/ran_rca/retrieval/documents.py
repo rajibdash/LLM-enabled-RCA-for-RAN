@@ -129,4 +129,53 @@ def default_documents() -> list[KnowledgeDocument]:
             ),
             tags=["transport", "cross_layer"],
         ),
+        KnowledgeDocument(
+            doc_id="kb-sinr",
+            title="Low SINR on the serving cell",
+            text=(
+                "A low signal-to-interference-plus-noise ratio forces robust, slow "
+                "transmission formats. Check coverage, antenna tilt and interference "
+                "from neighboring cells or external sources."
+            ),
+            tags=["sinr"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-bler",
+            title="High block error rate",
+            text=(
+                "Blocks that fail must be sent again, which uses up capacity. Check "
+                "for low SINR, interference, fast movement and poor link adaptation."
+            ),
+            tags=["bler"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-mimo",
+            title="Low MIMO rank",
+            text=(
+                "With a rank near one, only a single data stream is sent at a time. "
+                "Check for weak signal, a failed antenna branch, wrong cabling and "
+                "the phone's capabilities."
+            ),
+            tags=["mimo"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-vswr",
+            title="High VSWR in the antenna line",
+            text=(
+                "A high voltage standing wave ratio means that transmit power is "
+                "reflected before it reaches the antenna. Check connectors, feeders, "
+                "jumpers and the antenna for damage or water."
+            ),
+            tags=["vswr"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-rlf",
+            title="Repeated radio link failures",
+            text=(
+                "After a radio link failure the phone must connect again, which "
+                "interrupts data. Check coverage holes, interference, late handovers "
+                "and missing neighbor relations."
+            ),
+            tags=["radio_link_failure"],
+        ),
     ]

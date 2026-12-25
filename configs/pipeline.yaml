@@ -11,6 +11,12 @@ thresholds:
   overshoot_distance_km: 1.0     # from the paper
   frequent_handover_count: 3     # this project's choice; tune for your network
   aggressive_downtilt_deg: 20    # mechanical + digital; this project's choice
+  # Checks that are not in the paper. Rules of thumb; tune for your network.
+  low_sinr_db: 0                 # average below this
+  high_bler_pct: 20              # average above this, in percent
+  low_mimo_rank: 1.5             # average below this
+  high_vswr: 1.5                 # any value above this
+  frequent_rlf_count: 3          # radio link failures, this many or more
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:

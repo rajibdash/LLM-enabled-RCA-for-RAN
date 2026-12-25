@@ -7,7 +7,7 @@ negative, the remaining causes are examined together.
 """
 from __future__ import annotations
 
-from ran_rca.reasoning.causes import CHECK_TO_CAUSE
+from ran_rca.reasoning.causes import ADDED_CHECKS, CHECK_TO_CAUSE
 
 #: Step 1 checks, in the order used by the paper.
 ORDERED_CHECKS = ("speed_check", "low_rb_check", "handover_check", "distance_check")
@@ -21,7 +21,7 @@ def follow_decision_path(checks: dict[str, bool]) -> dict[str, bool]:
         if visited[name]:
             return visited
     for name in CHECK_TO_CAUSE:
-        if name not in visited:
+        if name not in visited and name not in ADDED_CHECKS:
             visited[name] = checks.get(name, False)
     return visited
 
@@ -42,5 +42,7 @@ def remaining_causes(checks: dict[str, bool]) -> list[str]:
         if checks.get(name, False):
             return [CHECK_TO_CAUSE[name][0]]
     return sorted(
-        cause[0] for name, cause in CHECK_TO_CAUSE.items() if name not in ORDERED_CHECKS
+        cause[0]
+        for name, cause in CHECK_TO_CAUSE.items()
+        if name not in ORDERED_CHECKS and name not in ADDED_CHECKS
     )

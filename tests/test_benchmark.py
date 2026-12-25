@@ -20,7 +20,7 @@ def test_command_reports_the_made_up_cases(capsys):
     """Each made-up case shows one clear fault, so all are found."""
     assert evaluate_cli.main([SAMPLE, "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert (result["cases"], result["accuracy"], result["wrong"]) == (8, 1.0, [])
+    assert (result["cases"], result["accuracy"], result["wrong"]) == (13, 1.0, [])
 
 
 def test_wrong_and_undecided_cases_are_counted(tmp_path, capsys):

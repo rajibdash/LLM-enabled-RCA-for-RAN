@@ -38,6 +38,7 @@ Communications Magazine).
   - [Usage](#usage)
   - [Input Format](#input-format)
   - [Diagnostic Checks](#diagnostic-checks)
+  - [Causes of Throughput Drop](#causes-of-throughput-drop)
   - [Understanding the Output](#understanding-the-output)
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
@@ -122,6 +123,10 @@ These are general definitions, not quotations from the paper.
 | Cell | The area served by one base station antenna sector. The *serving cell* is the one the UE is using; *neighbor cells* are nearby |
 | KPI | Key performance indicator, such as download speed |
 | RSRP / SINR | Signal strength / signal quality compared with interference and noise |
+| Block error rate (BLER) | Share of data blocks that arrive damaged and must be sent again |
+| MIMO rank | Number of data streams sent to a phone at the same time |
+| VSWR | Shows how much transmit power is reflected in the antenna line. 1.0 is ideal; high values suggest damage |
+| Radio link failure | The phone loses the radio connection and has to set it up again |
 | Resource block (RB) | A unit of radio capacity. Fewer scheduled blocks usually means lower speed |
 | Handover | Moving a connection from one cell to another |
 | Downtilt | How far an antenna points downward. Too much shrinks the coverage area |
@@ -163,11 +168,12 @@ for production use.
 | Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
 | Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
+| Added checks R1 to R5 | ✅ Done | SINR, block errors, MIMO rank, VSWR and radio link failures. Not from the paper; limits are rules of thumb |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
-| Knowledge base | ✅ Done | Seven built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
+| Knowledge base | ✅ Done | Twelve built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
 | Links between connected cells | ✅ Done | Uses connections you supply; it does not discover them |
 | Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood, and the [small model tried](#using-a-language-model) did not help |
@@ -184,7 +190,7 @@ for production use.
 | Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate` |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
-| Evaluation on TelecomTS | ❌ Not done | [Open data](https://huggingface.co/datasets/AliMaatouk/TelecomTS), but its faults, such as jamming, do not appear to match causes M1 to M8 |
+| Evaluation on TelecomTS | ❌ Not done | [Open data](https://huggingface.co/datasets/AliMaatouk/TelecomTS), but its faults, such as jamming, do not appear to match this project's causes |
 | Baselines from the paper | ❌ Not done | Need the same data and models |
 | Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
 
@@ -192,7 +198,7 @@ for production use.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 212 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 230 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -451,7 +457,7 @@ This repository applies the paper's ideas as ordinary code, without training a m
 | Paper idea | Counterpart here |
 |---|---|
 | Canonical context | `Evidence` records, and the paper's evidence blocks in the prompt builder |
-| True/false diagnostic checks | Eight checks in the reasoning engine, with an optional ordered mode |
+| True/false diagnostic checks | Eight checks for M1 to M8 in the reasoning engine, with an optional ordered mode |
 | Knowledge-guided refinement | Knowledge base entries attached to each candidate |
 | Traceable explanation | The `explain()` report lists checks, evidence and score |
 
@@ -499,7 +505,7 @@ flowchart LR
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
 | Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. Incidents of connected entities refer to each other. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport, and in your own documents if you supply a folder. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs eight yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 13 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -557,7 +563,7 @@ Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
-Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, neighbor_check=False, transport_check=False
+Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, neighbor_check=False, transport_check=False, sinr_check=False
 Supporting evidence: Serving cell downtilt and edge coverage loss
 Confidence score: 1.000 (verified=True)
 ```
@@ -688,9 +694,14 @@ data does not fire:
 | `ue_distance_km` | km | M6, M3 |
 | `downlink_throughput_mbps` | Mbps | Symptom line, M7 |
 | `neighbor_throughput_mbps` | Mbps | M7 |
+| `serving_ss_sinr_db` | dB | R1 |
+| `dl_bler_pct` | Percent, 0 to 100 | R2 |
+| `mimo_rank` | Number of layers | R3 |
+| `vswr` | Ratio, 1 or more | R4 |
+| `rlf_count` | Count | R5 |
 
 For M5 and M7, put the serving and neighbor values in the same record. Other
-attributes, such as RSRP and SINR, are stored but not checked.
+attributes, such as RSRP, are stored but not checked.
 
 **How imperfect data is handled**
 
@@ -709,7 +720,7 @@ M1 to M7 follow the paper's example case. The
 explanations in the "why" column are general radio knowledge, not statements from the
 paper. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
-M8. By default every check runs; use `--ordered` for the
+M8 and R1 to R5. By default every check runs; use `--ordered` for the
 paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
@@ -722,6 +733,20 @@ paper's order.
 | M6 | Serving-cell coverage overshoot | `ue_distance_km` is above 1.0 | The UE is served by a cell that is too far away | Physical |
 | M7 | Faster neighboring cell | `neighbor_throughput_mbps` is above `downlink_throughput_mbps` | The UE is not on the best available cell | Physical |
 | M8 | Transport-layer bottleneck | Transport evidence appears alongside another layer | The radio link may be fine, but traffic is held up behind it | Transport |
+| R1 | Low SINR | Average `serving_ss_sinr_db` is below 0 | The signal is weak compared with interference and noise, so data must be sent slowly | Physical |
+| R2 | High block error rate | Average `dl_bler_pct` is above 20 | Failed blocks are sent again, which uses up capacity | MAC/RLC |
+| R3 | Low MIMO rank | Average `mimo_rank` is below 1.5 | Fewer data streams are sent in parallel | Physical |
+| R4 | High VSWR | `vswr` is above 1.5 | Power is reflected by a damaged cable, connector or antenna | Physical |
+| R5 | Radio link failures | `rlf_count` is 3 or more | The phone must connect again each time | RRC |
+
+**R1 to R5 are this project's own**, with rules of thumb as limits. Tune them for your
+network in the [settings file](configs/pipeline.yaml). They appear in a report only if the
+value was measured, and `--ordered` leaves them out because they are not on the paper's
+path.
+
+R1, R2, R3 and R5 are often effects of another fault. For example, too much downtilt lowers
+the SINR. They therefore rank below a root cause that was found and do not lower its score.
+If one of them is the only finding, look for what is behind it.
 
 **Layer** is where validation expects to find evidence for that cause. A cause can
 fire without it, but it will score lower and will not be verified, so set the
@@ -750,6 +775,119 @@ result instead of guessing. To tune the numeric thresholds, pass a
 `DiagnosticThresholds` object to
 [`ReasoningEngine`](src/ran_rca/reasoning/engine.py).
 
+## Causes of Throughput Drop
+
+This is an overview of what can lower a cell's throughput. It is general radio network
+knowledge, not taken from the paper. It covers the usual causes but cannot be complete,
+because equipment and sites differ.
+
+The project can detect 13 of these 58 causes. The code shows which
+[check](#diagnostic-checks) does it. For the others, `M0` or a more general cause may be
+reported.
+
+**Coverage and antenna**
+
+| Cause | Detected by |
+|---|---|
+| Too much downtilt | M3 |
+| Overshooting cell | M6 |
+| Too little downtilt | – |
+| Coverage holes, cell edge or indoor loss | – |
+| Blocking by buildings or trees | – |
+| Wrong azimuth or height | – |
+| Swapped sectors or feeders | – |
+| Low transmit or reference signal power | – |
+| Uplink weaker than downlink | – |
+| Poor beam settings, beam failure or slow beam switching | – |
+
+**Interference**
+
+| Cause | Detected by |
+|---|---|
+| PCI collision (same PCI mod 30) | M5 |
+| Other PCI conflicts or confusion | – |
+| Neighbor cells on the same frequency under high load | – |
+| Overlapping coverage (pilot pollution) | – |
+| TDD cells out of sync, or with different uplink and downlink patterns | – |
+| Atmospheric ducting from distant cells | – |
+| Passive intermodulation from bad connectors or rusty metal | – |
+| External sources, such as jammers or illegal repeaters | – |
+
+**Capacity and scheduling**
+
+| Cause | Detected by |
+|---|---|
+| Too few resource blocks per user | M1 |
+| Too many active users | – |
+| Shortage of control or random access channels (PDCCH, PUCCH, PRACH) | – |
+| Scheduler, QoS or slice limits | – |
+| Baseband processing or license limits | – |
+
+**Link quality and MIMO**
+
+| Cause | Detected by |
+|---|---|
+| Low SINR | R1 |
+| High block error rate, many retransmissions | R2 |
+| Low MIMO rank | R3 |
+| Low modulation (MCS) or poor link adaptation | – |
+| Wrong or late channel quality reports | – |
+| Carrier aggregation or dual connectivity not added, or dropped | – |
+| RLC retransmissions | – |
+| Poor split of traffic between 4G and 5G | – |
+
+**Mobility**
+
+| Cause | Detected by |
+|---|---|
+| High user speed | M4 |
+| Frequent or ping-pong handovers | M2 |
+| Radio link failures | R5 |
+| A faster neighbor cell is not used | M7 |
+| Late, early or wrong-cell handovers | – |
+| Missing neighbor relations | – |
+| Poor load balancing between cells | – |
+
+**Hardware and software**
+
+| Cause | Detected by |
+|---|---|
+| High VSWR from damaged cables, connectors or water | R4 |
+| Failed antenna branch | – |
+| Faulty radio unit, amplifier or baseband unit | – |
+| Overheating or fan failure | – |
+| Power supply problems | – |
+| Sleeping cell that raises no alarm | – |
+| Software bug or failed upgrade | – |
+
+**Configuration**
+
+| Cause | Detected by |
+|---|---|
+| Wrong bandwidth, bandwidth part, numerology or TDD pattern | – |
+| Settings changed by mistake, or different from the plan | – |
+| Energy saving that switches off carriers or antennas | – |
+| Automatic optimization functions working against each other | – |
+
+**Transport**
+
+| Cause | Detected by |
+|---|---|
+| Transport evidence next to a radio problem | M8, as a hint only |
+| Backhaul congestion, packet loss, delay or jitter | – |
+| Fronthaul errors or too little capacity | – |
+| Wrong MTU size or QoS marking | – |
+| Microwave link fading in rain | – |
+
+**Outside the RAN, but similar to the user**
+
+| Cause | Detected by |
+|---|---|
+| Core network overload | – |
+| Subscription speed limit | – |
+| Slow server or TCP problems | – |
+| Phone limits, overheating or battery saving | – |
+
 ## Understanding the Output
 
 Each report starts with the affected entity, the period covered and the throughput
@@ -761,7 +899,8 @@ symptom, if throughput was supplied. Each candidate then includes:
 - **Contradicting evidence:** reasons to doubt it, shown only when there are any
 - **Confidence score:** a value from 0 to 1, and whether the candidate was verified
 
-A candidate starts at 1.0. It loses 0.15 for each other check that fired, and 0.2
+A candidate starts at 1.0. It loses 0.15 for each other check that fired
+(effects such as low SINR do not count against a root cause), and 0.2
 if there is no evidence from its own network layer. It is verified if it scores at
 least 0.5 and has no contradicting evidence. These values can be changed in the
 [settings file](configs/pipeline.yaml). The score is a rule-based indicator,
@@ -898,7 +1037,7 @@ It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It
 `--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
 rules with and without a language model.
 
-The bundled file has eight made-up cases, each with one obvious fault. The pipeline gets
+The bundled file has 13 made-up cases, each with one obvious fault. The pipeline gets
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
@@ -1228,6 +1367,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
+    ├── test_added_checks.py      # Checks R1 to R5
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

@@ -3,7 +3,7 @@
 
 M1 to M7 follow the paper's sample case. The paper also counts an eighth
 candidate, M8, without describing it; here M8 is this project's own
-transport cause.
+transport cause. R1 to R5 are not from the paper at all.
 """
 from __future__ import annotations
 
@@ -59,4 +59,42 @@ CHECK_TO_CAUSE = {
         EvidenceLayer.TRANSPORT,
         "transport",
     ),
+    "sinr_check": (
+        "R1",
+        "Low SINR limits the radio link",
+        EvidenceLayer.PHYSICAL,
+        "sinr",
+    ),
+    "bler_check": (
+        "R2",
+        "High block error rate causes retransmissions",
+        EvidenceLayer.MAC_RLC,
+        "bler",
+    ),
+    "rank_check": (
+        "R3",
+        "Low MIMO rank limits parallel data streams",
+        EvidenceLayer.PHYSICAL,
+        "mimo",
+    ),
+    "vswr_check": (
+        "R4",
+        "High VSWR points to an antenna or feeder fault",
+        EvidenceLayer.PHYSICAL,
+        "vswr",
+    ),
+    "rlf_check": (
+        "R5",
+        "Radio link failures interrupt the connection",
+        EvidenceLayer.RRC,
+        "radio_link_failure",
+    ),
 }
+
+#: Checks this project adds to the paper's causes. They are left out of the
+#: paper's decision path, and appear in results only if they were measured.
+ADDED_CHECKS = frozenset({"sinr_check", "bler_check", "rank_check", "vswr_check", "rlf_check"})
+
+#: Checks whose finding is often the effect of another fault. For example,
+#: too much downtilt lowers the SINR. They do not weaken a root cause.
+SYMPTOM_CHECKS = frozenset({"sinr_check", "bler_check", "rank_check", "rlf_check"})
