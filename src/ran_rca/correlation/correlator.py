@@ -1,7 +1,7 @@
 """Evidence collection and correlation utilities.
 
 Implements the "Evidence Collection and Correlation" stage described in
-Section 7.2 of AI-ML-or-LLM-RCA.md: correlate events across time windows
+Section 7.2 of docs/paper/AI-ML-or-LLM-RCA.md: correlate events across time windows
 and network layers/entities rather than analyzing isolated symptoms.
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Dict, List
 
-from src.common.models import Evidence, EvidenceGroup
+from ran_rca.common.models import Evidence, EvidenceGroup
 
 
 def correlate_by_entity(

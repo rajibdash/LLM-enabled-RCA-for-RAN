@@ -2,7 +2,7 @@
 
 Implements a lightweight stand-in for the "Structured Knowledge
 Representation" and retrieval-augmented-generation (RAG) ideas described
-in Sections 3.2 and 7.3 of AI-ML-or-LLM-RCA.md. In a production system
+in Sections 3.2 and 7.3 of docs/paper/AI-ML-or-LLM-RCA.md. In a production system
 this would query a vector database / knowledge graph of 3GPP specs,
 vendor manuals, and historical incidents; here it provides a small,
 dependency-free in-memory keyword retriever plus a simple historical

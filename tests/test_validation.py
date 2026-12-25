@@ -1,13 +1,13 @@
 from datetime import datetime
 
-from src.common.models import (
+from ran_rca.common.models import (
     Evidence,
     EvidenceGroup,
     EvidenceLayer,
     EvidenceType,
     RootCauseHypothesis,
 )
-from src.validation.validator import (
+from ran_rca.validation.validator import (
     VERIFICATION_THRESHOLD,
     select_verified,
     verify_hypothesis,

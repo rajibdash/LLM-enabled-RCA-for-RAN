@@ -2,7 +2,7 @@
 
 This document describes the module-level architecture of the reference
 implementation in this repository, which realizes the design proposed in
-[`AI-ML-or-LLM-RCA.md`](../AI-ML-or-LLM-RCA.md) (itself based on the attached
+[`AI-ML-or-LLM-RCA.md`](paper/AI-ML-or-LLM-RCA.md) (itself based on the attached
 paper, *"Large Language Models (LLMs) for Telecom Root Cause Analysis (RCA):
 A Structured Reasoning Framework for Evidence-Grounded Diagnosis"*).
 
@@ -25,21 +25,21 @@ flowchart TD
         A3[Incident Tickets / Operator Notes]
     end
 
-    A1 --> ING[src/ingestion]
+    A1 --> ING[src/ran_rca/ingestion]
     A2 --> ING
     A3 --> ING
 
-    ING -->|Evidence| COR[src/correlation]
-    COR -->|EvidenceGroup| REAS[src/reasoning]
-    KB[src/retrieval<br/>KnowledgeBase] --> REAS
-    REAS -->|RootCauseHypothesis list| VAL[src/validation]
-    VAL -->|verified & scored| API[src/api<br/>pipeline / CLI]
-    PR[src/prompts] -. prompt templates .-> REAS
+    ING -->|Evidence| COR[src/ran_rca/correlation]
+    COR -->|EvidenceGroup| REAS[src/ran_rca/reasoning]
+    KB[src/ran_rca/retrieval<br/>KnowledgeBase] --> REAS
+    REAS -->|RootCauseHypothesis list| VAL[src/ran_rca/validation]
+    VAL -->|verified & scored| API[src/ran_rca/api<br/>pipeline / CLI]
+    PR[src/ran_rca/prompts] -. prompt templates .-> REAS
     PR -. explanations .-> API
     API --> OUT[RCAResult: ranked, explainable diagnosis]
 ```
 
-### `src/common`
+### `src/ran_rca/common`
 
 Shared data models used by every other module:
 
@@ -54,7 +54,7 @@ Shared data models used by every other module:
 - `RCAResult` — the final ranked list of hypotheses for an incident, with an
   `explain()` method producing a human-readable, auditable report.
 
-### `src/ingestion`
+### `src/ran_rca/ingestion`
 
 Normalizes heterogeneous raw records (dicts from alarms, KPI feeds, logs,
 topology/config dumps, tickets, engineering parameters) into `Evidence`
@@ -62,7 +62,7 @@ objects with a consistent schema. This is the "Input Layer" from the
 design document (Section 7.1): it deliberately tolerates missing/partial
 fields by skipping unparsable records rather than failing the whole batch.
 
-### `src/correlation`
+### `src/ran_rca/correlation`
 
 Groups `Evidence` by network entity and time window (`correlate_by_entity`),
 merges related groups (`merge_groups`, e.g. serving + neighbor cells), and
@@ -70,7 +70,7 @@ can identify cross-layer evidence groups (`find_cross_layer_groups`) — the
 multi-layer correlation emphasized throughout the design document
 (Section 7.2) as the key differentiator from isolated symptom analysis.
 
-### `src/retrieval`
+### `src/ran_rca/retrieval`
 
 A minimal `KnowledgeBase` with keyword- and tag-based search over a small
 seed set of domain-knowledge documents (coverage/downtilt, mobility/
@@ -79,7 +79,7 @@ retrieval-augmented-generation (RAG) grounding described in Section 3.2,
 giving the reasoning engine concrete, citable supporting text for each
 hypothesis rather than an unsupported LLM assertion.
 
-### `src/prompts`
+### `src/ran_rca/prompts`
 
 Prompt templates that render an `EvidenceGroup` into the canonical,
 structured-context format described in Section 4.1 (Bottleneck Snapshot /
@@ -89,7 +89,7 @@ are what you would send to an actual LLM API in a full deployment; the
 rest of the pipeline works identically whether the "reasoning" step is a
 rule engine (as implemented here) or a real LLM call.
 
-### `src/reasoning`
+### `src/ran_rca/reasoning`
 
 The `ReasoningEngine`:
 
@@ -104,7 +104,7 @@ The `ReasoningEngine`:
    check fires.
 3. Ranks hypotheses by score and supporting-evidence count (`rank`).
 
-### `src/validation`
+### `src/ran_rca/validation`
 
 `verify_hypothesis` / `verify_hypotheses` implement evidence-grounded
 verification (Section 7.5): a hypothesis is only marked `verified` if its
@@ -113,7 +113,7 @@ its score survives an ambiguity penalty applied when multiple checks fire
 simultaneously (reflecting the paper's observation that overlapping
 RSRP/SINR/neighbor-cell patterns can produce ambiguous cases).
 
-### `src/api`
+### `src/ran_rca/api`
 
 `run_pipeline(...)` wires ingestion → correlation → reasoning → validation
 into a single call, returning an `RCAResult`. `main(...)` exposes this as a

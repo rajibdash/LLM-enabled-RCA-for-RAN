@@ -1,7 +1,7 @@
 """Ingestion and normalization helpers.
 
 Implements the "Input Layer" described in Section 7.1 of
-AI-ML-or-LLM-RCA.md: heterogeneous telemetry (alarms, KPIs, logs,
+docs/paper/AI-ML-or-LLM-RCA.md: heterogeneous telemetry (alarms, KPIs, logs,
 topology/config metadata, tickets) is normalized into the common
 ``Evidence`` representation before any correlation or reasoning happens.
 """
@@ -11,7 +11,7 @@ import logging
 from datetime import datetime
 from typing import Any, Dict, Iterable, List
 
-from src.common.models import Evidence, EvidenceLayer, EvidenceType
+from ran_rca.common.models import Evidence, EvidenceLayer, EvidenceType
 
 logger = logging.getLogger(__name__)
 

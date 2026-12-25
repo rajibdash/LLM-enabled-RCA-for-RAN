@@ -1,7 +1,7 @@
 """End-to-end pipeline entry point and CLI.
 
 Wires together ingestion -> correlation -> reasoning -> validation into
-the full RCA workflow described in Section 8 of AI-ML-or-LLM-RCA.md, and
+the full RCA workflow described in Section 8 of docs/paper/AI-ML-or-LLM-RCA.md, and
 exposes it as both a importable function (``run_pipeline``) and a small
 command-line interface.
 """
@@ -12,11 +12,11 @@ import json
 import sys
 from typing import Any, Dict, List
 
-from src.common.models import RCAResult
-from src.correlation.correlator import correlate_by_entity, merge_groups
-from src.ingestion.normalizer import normalize_records
-from src.reasoning.engine import ReasoningEngine
-from src.validation.validator import verify_hypotheses
+from ran_rca.common.models import RCAResult
+from ran_rca.correlation.correlator import correlate_by_entity, merge_groups
+from ran_rca.ingestion.normalizer import normalize_records
+from ran_rca.reasoning.engine import ReasoningEngine
+from ran_rca.validation.validator import verify_hypotheses
 
 
 def run_pipeline(

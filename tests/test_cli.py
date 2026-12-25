@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.api.cli import _load_records, main
+from ran_rca.api.cli import _load_records, main
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_incident.json"
 

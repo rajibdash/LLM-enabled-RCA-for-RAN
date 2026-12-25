@@ -17,4 +17,4 @@ if [ "$#" -gt 0 ]; then
 fi
 
 cd "${REPO_ROOT}"
-python3 -m src.api.cli "${INPUT_FILE}" "$@"
+PYTHONPATH="${REPO_ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}" python3 -m ran_rca.api.cli "${INPUT_FILE}" "$@"

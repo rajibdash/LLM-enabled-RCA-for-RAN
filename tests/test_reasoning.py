@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from src.common.models import Evidence, EvidenceGroup, EvidenceLayer, EvidenceType
-from src.reasoning.engine import DiagnosticThresholds, ReasoningEngine, run_diagnostic_checks
+from ran_rca.common.models import Evidence, EvidenceGroup, EvidenceLayer, EvidenceType
+from ran_rca.reasoning.engine import DiagnosticThresholds, ReasoningEngine, run_diagnostic_checks
 
 
 def _group_with_attributes(entity_id="cell-0", **attrs):

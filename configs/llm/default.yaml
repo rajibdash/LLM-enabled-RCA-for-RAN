@@ -1,9 +1,9 @@
 # Example LLM configuration for the RCA pipeline.
 #
 # This file is a placeholder/reference configuration for wiring a real LLM
-# backend into src/prompts and src/reasoning in place of (or alongside) the
+# backend into src/ran_rca/prompts and src/ran_rca/reasoning in place of (or alongside) the
 # rule-based ReasoningEngine. It mirrors the model/training settings
-# reported in the paper's case study (Section 5.1 of AI-ML-or-LLM-RCA.md).
+# reported in the paper's case study (Section 5.1 of docs/paper/AI-ML-or-LLM-RCA.md).
 
 model:
   name: "Qwen2.5-1.5B-Instruct"
@@ -26,7 +26,7 @@ fine_tuning:
 
 retrieval:
   top_k: 3
-  backend: "in_memory_keyword" # see src/retrieval/retriever.py
+  backend: "in_memory_keyword" # see src/ran_rca/retrieval/retriever.py
 
 reasoning:
   decision_path_control: true   # enforce staged diagnostic checks before a final label

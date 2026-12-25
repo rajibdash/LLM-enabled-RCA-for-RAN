@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import List
 
-from src.common.models import EvidenceGroup, RootCauseHypothesis
+from ran_rca.common.models import EvidenceGroup, RootCauseHypothesis
 
 #: Minimum score (after contradiction penalties) required to mark a
 #: hypothesis as verified.

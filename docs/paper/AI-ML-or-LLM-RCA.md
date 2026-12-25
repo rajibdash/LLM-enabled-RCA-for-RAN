@@ -271,7 +271,7 @@ The system begins by ingesting multiple telemetry and incident sources, includin
 - service-impact descriptions,
 - and operator notes or incident tickets.
 
-These inputs are heterogeneous, so the first design requirement is to **normalize them into a common evidence representation** before diagnosis begins. (Implemented in `src/ingestion/`.)
+These inputs are heterogeneous, so the first design requirement is to **normalize them into a common evidence representation** before diagnosis begins. (Implemented in `src/ran_rca/ingestion/`.)
 
 ### 7.2 Evidence Collection and Correlation
 
@@ -282,15 +282,15 @@ A diagnosis engine must correlate events across time and network layers. For exa
 - identify affected cells, regions, services, and subscribers,
 - and connect abnormal behavior to likely causal domains.
 
-(Implemented in `src/correlation/`.)
+(Implemented in `src/ran_rca/correlation/`.)
 
 ### 7.3 Structured Knowledge Representation
 
-Telecom knowledge is treated as structured operational context, not just free-form text. This includes topology information, fault dependency information, historical incident patterns, domain rules and heuristics, and service impact semantics. This helps the LLM reason within a realistic operational model instead of guessing from vague signals. (Implemented in `src/retrieval/` and `models/llm-config/`.)
+Telecom knowledge is treated as structured operational context, not just free-form text. This includes topology information, fault dependency information, historical incident patterns, domain rules and heuristics, and service impact semantics. This helps the LLM reason within a realistic operational model instead of guessing from vague signals. (Implemented in `src/ran_rca/retrieval/` and `configs/llm/`.)
 
 ### 7.4 Hypothesis Generation
 
-Once evidence is assembled, the model generates multiple candidate root causes rather than making a single unsupported assertion. These hypotheses are conditioned on observed symptoms, network context, historical fault patterns, and physical/logical dependencies. This is important because RCA in telecom networks is often ambiguous, and the goal is to reason over alternatives instead of jumping to the first plausible explanation. (Implemented in `src/reasoning/`.)
+Once evidence is assembled, the model generates multiple candidate root causes rather than making a single unsupported assertion. These hypotheses are conditioned on observed symptoms, network context, historical fault patterns, and physical/logical dependencies. This is important because RCA in telecom networks is often ambiguous, and the goal is to reason over alternatives instead of jumping to the first plausible explanation. (Implemented in `src/ran_rca/reasoning/`.)
 
 ### 7.5 Evidence-Grounded Verification
 
@@ -301,11 +301,11 @@ A central design principle is that **each candidate cause must be validated agai
 - comparing with historical incidents,
 - and identifying contradictions in the available evidence.
 
-(Implemented in `src/validation/`.)
+(Implemented in `src/ran_rca/validation/`.)
 
 ### 7.6 Explainable Output
 
-The system provides not only the root cause but also what evidence supported the diagnosis, what alternative hypotheses were considered, which signals contradicted other possibilities, and why the final conclusion is the most plausible. This is critical in telecom operations, where operators must trust and audit the diagnosis before acting. (Implemented in `src/prompts/` and `src/api/`.)
+The system provides not only the root cause but also what evidence supported the diagnosis, what alternative hypotheses were considered, which signals contradicted other possibilities, and why the final conclusion is the most plausible. This is critical in telecom operations, where operators must trust and audit the diagnosis before acting. (Implemented in `src/ran_rca/prompts/` and `src/ran_rca/api/`.)
 
 ### 7.7 Human-in-the-Loop Control
 
@@ -402,35 +402,39 @@ This repository implements a lightweight, modular reference architecture inspire
 ```text
 LLM-enabled-RCA-for-RAN/
 ├── README.md
-├── AI-ML-or-LLM-RCA.md
-├── AI:ML or LLM RCA.pdf
 ├── LICENSE
-├── requirements.txt
 ├── pyproject.toml
+├── requirements.txt
+├── configs/
+│   └── llm/default.yaml          # Example LLM configuration
 ├── docs/
-│   ├── architecture.md
-│   └── rca-workflow.md
-├── src/
-│   ├── common/          # shared data models (Evidence, RootCauseHypothesis, ...)
-│   ├── ingestion/        # normalizes heterogeneous telemetry into canonical evidence
-│   ├── correlation/      # cross-layer / cross-time evidence correlation
-│   ├── retrieval/        # retrieval of relevant knowledge & historical incidents
-│   ├── prompts/          # prompt templates / prompt builders for the LLM
-│   ├── reasoning/        # candidate root-cause generation & ranking engine
-│   ├── validation/       # evidence-grounded verification of hypotheses
-│   └── api/              # CLI / pipeline entry point
-├── models/
-│   └── llm-config/       # example LLM configuration (model name, decoding params)
+│   ├── architecture.md           # Module-level architecture
+│   ├── rca-workflow.md           # End-to-end runtime workflow
+│   └── paper/
+│       ├── AI-ML-or-LLM-RCA.md   # Full detailed paper content & framework design
+│       └── AI-ML-or-LLM-RCA.pdf  # Source paper (primary reference)
 ├── notebooks/
-│   └── experiments.ipynb # lightweight experiment notebook placeholder
+│   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
-│   └── run_pipeline.sh   # convenience script to run the end-to-end pipeline
+│   └── run_pipeline.sh           # Run the pipeline from the command line
+├── src/
+│   └── ran_rca/                  # Python package
+│       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
+│       ├── ingestion/            # Normalizes heterogeneous telemetry
+│       ├── correlation/          # Cross-layer / cross-time evidence correlation
+│       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
+│       ├── prompts/              # Prompt templates / explanation builders
+│       ├── reasoning/            # Candidate root-cause generation & ranking
+│       ├── validation/           # Evidence-grounded hypothesis verification
+│       └── api/                  # Pipeline entry point & CLI
 └── tests/
-    ├── test_ingestion.py
-    ├── test_correlation.py
-    ├── test_reasoning.py
-    ├── test_validation.py
-    └── test_pipeline.py  # end-to-end smoke test
+    ├── fixtures/                 # Sample evidence data
+    ├── test_ingestion.py         # Data ingestion
+    ├── test_correlation.py       # Correlation across evidence
+    ├── test_reasoning.py         # Root cause reasoning
+    ├── test_validation.py        # Evidence-grounded verification
+    ├── test_cli.py               # Command-line interface
+    └── test_pipeline.py          # End-to-end smoke test
 ```
 
 This tree clarifies that a real LLM-based RCA solution is not just a single document or a standalone prompt; it is a project that organizes data ingestion, evidence retrieval, reasoning logic, validation, and operational outputs. See `docs/architecture.md` for module-level details and `docs/rca-workflow.md` for the runtime workflow.

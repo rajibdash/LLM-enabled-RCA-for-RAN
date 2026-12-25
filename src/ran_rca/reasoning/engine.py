@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List
 
-from src.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
-from src.retrieval.retriever import KnowledgeBase, default_documents
+from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
+from ran_rca.retrieval.retriever import KnowledgeBase, default_documents
 
 
 @dataclass

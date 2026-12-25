@@ -2,7 +2,7 @@
 
 These lightweight dataclasses implement the "canonical evidence
 representation" described in the paper's design (Section 7.1 / 4.1 of
-AI-ML-or-LLM-RCA.md): heterogeneous telemetry is normalized into a common
+docs/paper/AI-ML-or-LLM-RCA.md): heterogeneous telemetry is normalized into a common
 structure before any reasoning takes place.
 """
 from __future__ import annotations

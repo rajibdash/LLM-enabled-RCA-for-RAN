@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 
-from src.common.models import Evidence, EvidenceLayer, EvidenceType
-from src.correlation.correlator import (
+from ran_rca.common.models import Evidence, EvidenceLayer, EvidenceType
+from ran_rca.correlation.correlator import (
     correlate_by_entity,
     find_cross_layer_groups,
     merge_groups,

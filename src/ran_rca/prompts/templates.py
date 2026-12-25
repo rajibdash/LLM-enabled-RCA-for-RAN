@@ -1,7 +1,7 @@
 """Prompt templates and prompt builders for LLM-enabled RCA.
 
 Implements the canonical-context-structuring idea from Section 4.1 of
-AI-ML-or-LLM-RCA.md: evidence is rendered into fixed semantic slots
+docs/paper/AI-ML-or-LLM-RCA.md: evidence is rendered into fixed semantic slots
 (Bottleneck Snapshot, UE Global State, Trajectory-Level Events,
 Engineering Parameters) so that an LLM (or a human reviewer) always sees
 a stable, comparable context regardless of the underlying raw telemetry
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Iterable, List
 
-from src.common.models import Evidence, EvidenceGroup, RootCauseHypothesis
+from ran_rca.common.models import Evidence, EvidenceGroup, RootCauseHypothesis
 
 SYSTEM_PROMPT = (
     "You are a telecom network root-cause-analysis assistant. You must "

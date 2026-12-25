@@ -2,8 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from src.common.models import EvidenceLayer, EvidenceType
-from src.ingestion.normalizer import normalize_record, normalize_records
+from ran_rca.common.models import EvidenceLayer, EvidenceType
+from ran_rca.ingestion.normalizer import normalize_record, normalize_records
 
 
 def test_normalize_record_basic_fields():

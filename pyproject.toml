@@ -19,11 +19,11 @@ dev = [
 ]
 
 [project.scripts]
-rca-pipeline = "src.api.cli:main"
+rca-pipeline = "ran_rca.api.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["src*"]
+where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["src"]
 testpaths = ["tests"]
