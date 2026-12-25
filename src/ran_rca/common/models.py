@@ -79,6 +79,7 @@ class EvidenceGroup:
     window_end: Optional[datetime] = None
 
     def add(self, evidence: Evidence) -> None:
+        """Add an item and widen the time window to include it."""
         self.evidences.append(evidence)
         if self.window_start is None or evidence.timestamp < self.window_start:
             self.window_start = evidence.timestamp
@@ -86,9 +87,11 @@ class EvidenceGroup:
             self.window_end = evidence.timestamp
 
     def by_layer(self, layer: EvidenceLayer) -> List[Evidence]:
+        """Return the evidence observed at one network layer."""
         return [e for e in self.evidences if e.layer == layer]
 
     def by_type(self, evidence_type: EvidenceType) -> List[Evidence]:
+        """Return the evidence of one kind, such as alarms or KPIs."""
         return [e for e in self.evidences if e.evidence_type == evidence_type]
 
 
@@ -128,15 +131,20 @@ class RCAResult:
 
     incident_id: str
     ranked_hypotheses: List[RootCauseHypothesis] = field(default_factory=list)
+    symptom: str = ""
 
     @property
     def top_hypothesis(self) -> Optional[RootCauseHypothesis]:
+        """The highest-ranked candidate, or ``None`` if there are none."""
         return self.ranked_hypotheses[0] if self.ranked_hypotheses else None
 
     def explain(self) -> str:
+        """Return the full report as readable text, best candidate first."""
         if not self.ranked_hypotheses:
             return f"Incident {self.incident_id}: no root cause candidates found."
         lines = [f"Incident {self.incident_id} — Root Cause Analysis"]
+        if self.symptom:
+            lines.append(f"Symptom: {self.symptom}")
         for rank, hyp in enumerate(self.ranked_hypotheses, start=1):
             lines.append(f"\n#{rank} (score={hyp.score:.3f})")
             lines.append(hyp.explain())

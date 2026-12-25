@@ -65,6 +65,27 @@ def default_documents() -> List[KnowledgeDocument]:
             tags=["interference", "pci", "neighbor_cell"],
         ),
         KnowledgeDocument(
+            doc_id="kb-overshoot",
+            title="Serving cell overshoot and distant users",
+            text=(
+                "A cell that serves users beyond its intended range (over "
+                "1 km in the paper's sample case) overshoots, so distant "
+                "users stay on a cell that is not the best one for them."
+            ),
+            tags=["overshoot", "distance"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-neighbor",
+            title="Neighboring cell offers higher throughput",
+            text=(
+                "If a neighboring cell can provide higher throughput than "
+                "the serving cell, the user may be attached to the wrong "
+                "cell. This can look similar to downtilt and overlapping-"
+                "coverage problems."
+            ),
+            tags=["neighbor_selection"],
+        ),
+        KnowledgeDocument(
             doc_id="kb-transport",
             title="Transport-layer bottlenecks affecting radio KPIs",
             text=(

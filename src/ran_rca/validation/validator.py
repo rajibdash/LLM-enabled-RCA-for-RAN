@@ -2,10 +2,9 @@
 """Evidence-grounded verification / validation logic.
 
 Implements the "Evidence-Grounded Verification" stage (Section 7.5):
-each candidate root cause must be checked against the observed evidence
-(temporal alignment, layer consistency, contradictions) before it can be
-considered verified, rather than trusting the reasoning engine's output
-at face value.
+each candidate must be backed by a positive check and by evidence from its
+own network layer before it counts as verified. Timing is not checked here;
+grouping by time happens in the correlation stage.
 """
 from __future__ import annotations
 
@@ -23,8 +22,7 @@ def verify_hypothesis(
 ) -> RootCauseHypothesis:
     """Validate a single hypothesis against its originating evidence group.
 
-    - Checks that the hypothesis' own ``checks`` are internally consistent
-      (i.e. the check backing this hypothesis actually fired).
+    - Rejects the hypothesis if none of its ``checks`` is positive.
     - Penalizes the score for every *other* check that also fired, since
       multiple simultaneous positive checks indicate ambiguous evidence
       that should lower confidence in any single explanation.

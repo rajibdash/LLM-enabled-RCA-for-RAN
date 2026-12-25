@@ -2,27 +2,35 @@
 """Diagnostic checks: turn an evidence group into true/false answers.
 
 Follows the diagnostic-check style of SEKA-FT's decision-path control
-(Section 4.2 of docs/paper/AI-ML-or-LLM-RCA.md). Unlike the paper, which
-runs its checks in order, every check here is evaluated each time.
+(Section 4.2 of docs/paper/AI-ML-or-LLM-RCA.md). Every check is evaluated
+here; ``decision_path`` applies the paper's ordering on top of the results.
 """
 from __future__ import annotations
 
 import logging
 import math
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer
 
 logger = logging.getLogger(__name__)
 
+#: Cells whose physical cell identities are equal modulo this value can
+#: interfere with each other (cause M5 in the paper).
+PCI_MODULUS = 30
+
 
 @dataclass
 class DiagnosticThresholds:
-    """Thresholds for the deterministic diagnostic checks, mirroring the
-    paper's example definitions (e.g. "vehicle speed exceeds 40 km/h",
-    "average scheduled RBs below 160")."""
+    """Limits used by the diagnostic checks.
 
+    The throughput, speed, resource-block and distance values come from the
+    paper. It gives no numbers for handovers or downtilt, so those two are
+    this project's own choices and should be tuned for each network.
+    """
+
+    low_throughput_mbps: float = 600.0
     high_speed_kmh: float = 40.0
     low_rb_count: float = 160.0
     frequent_handover_count: int = 3
@@ -43,6 +51,7 @@ def _numeric_values(group: EvidenceGroup, key: str) -> List[float]:
         if raw is None:
             continue
         try:
+            # float(True) is 1.0, so booleans must be refused explicitly.
             if isinstance(raw, bool):
                 raise TypeError("boolean is not a measurement")
             number = float(raw)
@@ -58,6 +67,63 @@ def _numeric_values(group: EvidenceGroup, key: str) -> List[float]:
     return values
 
 
+def _as_pci(value: Any) -> int | None:
+    """Return ``value`` as a physical cell identity, or ``None``."""
+    try:
+        if isinstance(value, bool):
+            return None
+        number = float(value)
+        return int(number) if number >= 0 and number == int(number) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _has_pci_collision(group: EvidenceGroup) -> bool:
+    """True if a collision is reported, or if the serving cell and a
+    neighbor in the same record have the same PCI modulo 30."""
+    for evidence in group.evidences:
+        if evidence.get("pci_mod_collision") is True:
+            return True
+        serving = _as_pci(evidence.get("serving_pci"))
+        neighbors = evidence.get("neighbor_pcis")
+        if serving is None or neighbors is None:
+            continue
+        if not isinstance(neighbors, (list, tuple)):
+            neighbors = [neighbors]
+        for neighbor in map(_as_pci, neighbors):
+            if neighbor is not None and neighbor % PCI_MODULUS == serving % PCI_MODULUS:
+                return True
+    return False
+
+
+def _has_faster_neighbor(group: EvidenceGroup) -> bool:
+    """True if a record shows a neighbor cell offering higher throughput
+    than the serving cell (cause M7 in the paper)."""
+    # Compare within one record only: values measured at different times or
+    # places say nothing about which cell was better at that moment.
+    for evidence in group.evidences:
+        single = EvidenceGroup(entity_id=evidence.entity_id, evidences=[evidence])
+        serving = _numeric_values(single, "downlink_throughput_mbps")
+        neighbor = _numeric_values(single, "neighbor_throughput_mbps")
+        if serving and neighbor and neighbor[0] > serving[0]:
+            return True
+    return False
+
+
+def describe_symptom(
+    group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
+) -> str:
+    """Describe the throughput symptom the diagnosis tries to explain, or
+    return an empty string if no throughput was measured."""
+    target = (thresholds or DiagnosticThresholds()).low_throughput_mbps
+    values = _numeric_values(group, "downlink_throughput_mbps")
+    if not values:
+        return ""
+    lowest = min(values)
+    relation = "below" if lowest < target else "not below"
+    return f"Lowest downlink throughput {lowest:g} Mbps, {relation} the {target:g} Mbps target"
+
+
 def run_diagnostic_checks(
     group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
 ) -> Dict[str, bool]:
@@ -66,9 +132,13 @@ def run_diagnostic_checks(
     thresholds = thresholds or DiagnosticThresholds()
     checks: Dict[str, bool] = {}
 
+    # Most checks use the worst value seen, because one bad moment is enough
+    # to cause a problem. Missing data never makes a check positive.
+
     speeds = _numeric_values(group, "ue_speed_kmh")
     checks["speed_check"] = bool(speeds) and max(speeds) > thresholds.high_speed_kmh
 
+    # The paper defines this check on the average, not the lowest value.
     rbs = _numeric_values(group, "scheduled_rbs")
     checks["low_rb_check"] = bool(rbs) and (sum(rbs) / len(rbs)) < thresholds.low_rb_count
 
@@ -83,9 +153,11 @@ def run_diagnostic_checks(
     downtilts = _numeric_values(group, "mechanical_downtilt_deg")
     checks["downtilt_check"] = bool(downtilts) and max(downtilts) > thresholds.aggressive_downtilt_deg
 
-    pci_collisions = [e for e in group.evidences if e.get("pci_mod_collision") is True]
-    checks["interference_check"] = bool(pci_collisions)
+    checks["interference_check"] = _has_pci_collision(group)
+    checks["neighbor_check"] = _has_faster_neighbor(group)
 
+    # This shows that transport evidence exists next to other evidence, not
+    # that the transport network is faulty.
     cross_layer = len({e.layer for e in group.evidences}) > 1
     checks["transport_check"] = cross_layer and any(
         e.layer == EvidenceLayer.TRANSPORT for e in group.evidences

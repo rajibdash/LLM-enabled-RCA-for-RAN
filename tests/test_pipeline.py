@@ -1,4 +1,5 @@
 # Author: Rajib Dash
+"""End-to-end tests for ``run_pipeline``."""
 import json
 from pathlib import Path
 
@@ -8,11 +9,13 @@ FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_incident.json"
 
 
 def _load_sample_records():
+    """Load the raw records of the bundled sample incident."""
     with open(FIXTURE_PATH, "r", encoding="utf-8") as handle:
         return json.load(handle)["records"]
 
 
 def test_pipeline_end_to_end_smoke():
+    """The sample incident yields a verified downtilt diagnosis."""
     records = _load_sample_records()
 
     result = run_pipeline(records, incident_id="smoke-test")
@@ -34,12 +37,14 @@ def test_pipeline_end_to_end_smoke():
 
 
 def test_pipeline_handles_empty_input_gracefully():
+    """No input gives an empty result, not an error."""
     result = run_pipeline([], incident_id="empty-test")
     assert result.ranked_hypotheses == []
     assert "no root cause candidates" in result.explain()
 
 
 def test_pipeline_skips_unparsable_records_without_crashing():
+    """A valid record is still diagnosed next to a broken one."""
     records = [
         {"entity_id": "cell-1"},  # missing timestamp
         {

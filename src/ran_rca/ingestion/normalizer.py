@@ -16,7 +16,8 @@ from ran_rca.common.models import Evidence, EvidenceLayer, EvidenceType
 
 logger = logging.getLogger(__name__)
 
-# Maps a raw record's "type" field to the canonical EvidenceType.
+# Maps a raw record's "type" field to the canonical EvidenceType. Several
+# spellings are accepted because source systems name things differently.
 _TYPE_ALIASES = {
     "alarm": EvidenceType.ALARM,
     "kpi": EvidenceType.KPI,
@@ -30,6 +31,7 @@ _TYPE_ALIASES = {
     "engineering": EvidenceType.ENGINEERING_PARAMETER,
 }
 
+# Maps a raw record's "layer" field, including the L1/L2/L3 shorthand.
 _LAYER_ALIASES = {
     "l1": EvidenceLayer.PHYSICAL,
     "phy": EvidenceLayer.PHYSICAL,
@@ -74,8 +76,8 @@ def normalize_record(record: Dict[str, Any]) -> Evidence:
 
     The raw record is expected to contain at least ``source``,
     ``entity_id`` and ``timestamp`` keys. ``type`` and ``layer`` are
-    optionally used to classify the evidence; unknown values default to
-    ``UNKNOWN``. Any remaining keys are treated as telemetry attributes.
+    optionally used to classify the evidence: a missing or unrecognized
+    type becomes ``KPI``, and a layer becomes ``UNKNOWN``. Any remaining keys are treated as telemetry attributes.
     """
     if "entity_id" not in record:
         raise ValueError("record is missing required field 'entity_id'")
@@ -88,6 +90,7 @@ def normalize_record(record: Dict[str, Any]) -> Evidence:
     raw_layer = str(record.get("layer", "")).strip().lower()
     layer = _LAYER_ALIASES.get(raw_layer, EvidenceLayer.UNKNOWN)
 
+    # Everything that is not part of the fixed schema is telemetry.
     reserved = {"source", "entity_id", "timestamp", "type", "layer", "description"}
     attributes = {k: v for k, v in record.items() if k not in reserved}
 

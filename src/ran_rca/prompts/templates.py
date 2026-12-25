@@ -10,10 +10,13 @@ format.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Iterable, List
 
 from ran_rca.common.models import Evidence, EvidenceGroup, RootCauseHypothesis
+from ran_rca.reasoning.causes import CHECK_TO_CAUSE
 
+#: Instructions placed at the start of every prompt.
 SYSTEM_PROMPT = (
     "You are a telecom network root-cause-analysis assistant. You must "
     "reason step by step over the structured evidence provided, generate "
@@ -39,16 +42,63 @@ def format_evidence_block(evidence: Evidence) -> str:
     return " ".join(parts)
 
 
+#: The paper's canonical evidence blocks, with the attributes each one holds.
+CANONICAL_BLOCKS = (
+    ("Selected Serving Cell", ("serving_pci", "neighbor_pcis", "pci_mod_collision")),
+    (
+        "Bottleneck Snapshot",
+        (
+            "downlink_throughput_mbps",
+            "serving_ss_rsrp_dbm",
+            "serving_ss_sinr_db",
+            "scheduled_rbs",
+            "serving_gnodeb_id",
+            "neighbor_rsrp_dbm",
+            "neighbor_throughput_mbps",
+        ),
+    ),
+    ("UE Global State", ("ue_speed_kmh", "ue_distance_km")),
+    ("Trajectory-Level Events", ("handover_count",)),
+    (
+        "Serving Cell Engineering Parameters",
+        (
+            "mechanical_azimuth_deg",
+            "mechanical_downtilt_deg",
+            "digital_tilt_deg",
+            "beam_scenario",
+            "antenna_height_m",
+        ),
+    ),
+)
+
+
 def build_context_block(group: EvidenceGroup) -> str:
-    """Build a canonical, structured context block for an evidence group,
-    mirroring the paper's "Bottleneck Snapshot / UE Global State /
-    Trajectory-Level Events" style presentation."""
+    """Render an evidence group into the paper's canonical blocks.
+
+    Blocks and attributes always appear in the same order, and missing
+    values are shown as "not available", so every incident has the same
+    layout. Records with attributes or text outside the blocks are listed
+    under "Other Evidence" instead of being dropped.
+    """
     lines = [f"Entity: {group.entity_id}"]
     if group.window_start and group.window_end:
         lines.append(f"Window: {group.window_start.isoformat()} -> {group.window_end.isoformat()}")
-    lines.append("Evidence:")
-    for evidence in group.evidences:
-        lines.append(f"  - {format_evidence_block(evidence)}")
+
+    # Remember which attributes the blocks cover, to find the leftovers below.
+    known = set()
+    for title, keys in CANONICAL_BLOCKS:
+        lines.append(f"{title}:")
+        for key in keys:
+            known.add(key)
+            values = [str(e.get(key)) for e in group.evidences if e.get(key) is not None]
+            lines.append(f"  - {key}: {', '.join(values) if values else 'not available'}")
+
+    other = [e for e in group.evidences if e.description or set(e.attributes) - known]
+    if other:
+        lines.append("Other Evidence:")
+        for evidence in other:
+            extra = {k: v for k, v in evidence.attributes.items() if k not in known}
+            lines.append(f"  - {format_evidence_block(replace(evidence, attributes=extra))}")
     return "\n".join(lines)
 
 
@@ -77,6 +127,24 @@ def build_explanation(hypothesis: RootCauseHypothesis) -> str:
     """Build an evidence-grounded, explainable-output style narrative for
     a scored/verified hypothesis (Section 7.6)."""
     return hypothesis.explain()
+
+
+def build_two_step_explanation(hypothesis: RootCauseHypothesis) -> str:
+    """Explain a hypothesis in the paper's two-step format (Fig. 3):
+    check results first, then the causes they rule out and the decision."""
+    checks = ". ".join(f"{name}: {value}" for name, value in hypothesis.checks.items())
+    # Every negative check removes the cause it stands for.
+    ruled_out = [
+        f"{CHECK_TO_CAUSE[name][0]} ({CHECK_TO_CAUSE[name][1]})"
+        for name, value in hypothesis.checks.items()
+        if not value and name in CHECK_TO_CAUSE
+    ]
+    step_two = f"Ruled out: {'; '.join(ruled_out)}. " if ruled_out else ""
+    return (
+        f"[Step 1]: {checks}.\n"
+        f"[Step 2]: {step_two}Selected: {hypothesis.description}.\n"
+        f"Final decision: {hypothesis.code}"
+    )
 
 
 def build_candidate_summary(hypotheses: List[RootCauseHypothesis]) -> str:

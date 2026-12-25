@@ -38,6 +38,8 @@ Communications Magazine).
   - [Understanding the Output](#understanding-the-output)
     - [Common Questions](#common-questions)
   - [Extending the Pipeline](#extending-the-pipeline)
+  - [Docker](#docker)
+  - [Building the Package](#building-the-package)
 - **Assessment**
   - [Benefits for Operators](#benefits-for-operators)
   - [Advantages and Disadvantages](#advantages-and-disadvantages)
@@ -126,8 +128,10 @@ and prototyping. It is not ready for production use.
 | Ingestion, correlation, reasoning and validation | Working |
 | Command line and Python interface | Working |
 | Automated tests and CI | Working |
-| Knowledge base | Basic: five built-in entries, looked up by tag |
-| Prompt templates | Available, but not used by the pipeline |
+| Knowledge base | Basic: seven built-in entries, looked up by tag |
+| Prompt templates | Available and tested, but not used by the pipeline |
+| Training examples and evaluation measures | Available as Python functions |
+| Package build and Docker images | Built and tested in CI |
 | LLM configuration file | Example only; not loaded by the code |
 | LLM-based reasoning | Not implemented; reasoning uses fixed rules |
 | SEKA-FT training code and model | Not included |
@@ -303,23 +307,34 @@ This repository applies the paper's ideas as ordinary code, without training a m
 
 | Paper idea | Counterpart here |
 |---|---|
-| Canonical context | Every record becomes an `Evidence` object with the same structure |
-| True/false diagnostic checks | Seven checks in the reasoning engine |
+| Canonical context | `Evidence` records, and the paper's evidence blocks in the prompt builder |
+| True/false diagnostic checks | Eight checks in the reasoning engine, with an optional ordered mode |
 | Knowledge-guided refinement | Knowledge base entries attached to each candidate |
 | Traceable explanation | The `explain()` report lists checks, evidence and score |
 
-The code is **not a reproduction of SEKA-FT**. The main differences are:
+The code is **not a reproduction of SEKA-FT**, because it does not include a trained
+model. This table goes through the paper item by item:
 
-| Topic | Paper | This code |
+| Paper item | Status | Where or why |
 |---|---|---|
-| Reasoning | A fine-tuned LLM | Fixed rules |
-| Order of checks | One after another; a positive check can settle the cause | All at once; several causes can remain and compete |
-| Evidence blocks | Four named blocks | One list of records with type and layer |
-| Downtilt and PCI clash | Considered after the four checks | Direct checks like the others |
-| PCI clash | Same PCI mod 30 in serving and neighbor cells | Must be supplied as a true/false field |
-| M7, faster neighbor cell | Included | Not implemented |
-| M8 | Appears as a candidate but is not described | Used for transport bottlenecks, this project's own choice |
-| Confidence score and validation | Not part of the method | Added by this project |
+| Symptom: throughput below 600 Mbps | Included | Shown in each report when throughput is supplied |
+| Evidence blocks (Fig. 3) | Included | `build_context_block` in [`templates.py`](src/ran_rca/prompts/templates.py) |
+| Limits: 160 resource blocks, 40 km/h, 1 km | Included | [`checks.py`](src/ran_rca/reasoning/checks.py) |
+| PCI mod 30 rule (M5) | Included | Calculated from the PCIs, or supplied as a flag |
+| Faster neighbor cell (M7) | Included | Compares neighbor and serving throughput |
+| Ordered decision path (Fig. 5f) | Included, optional | `--ordered`; the default runs every check |
+| Candidate reduction, 8 to 2.5 (Fig. 5f) | Included | `average_candidates` in [`decision_path.py`](src/ran_rca/reasoning/decision_path.py) |
+| Two-step explanation (Fig. 3) | Included | `build_two_step_explanation` |
+| Training example format | Included | [`examples.py`](src/ran_rca/training/examples.py) |
+| Accuracy, macro-F1, consistency and significance tests | Included | [`metrics.py`](src/ran_rca/evaluation/metrics.py) |
+| Training settings | Recorded only | [`default.yaml`](configs/llm/default.yaml) |
+| Downtilt refinement (M3) | Simplified | Uses mechanical downtilt only; the paper also considers digital tilt and height, but gives no limits |
+| Knowledge grounding | Simplified | Small built-in knowledge base |
+| M8 | Own definition | The paper counts an eighth candidate but does not describe it; here it means a transport bottleneck |
+| Fine-tuned model, baselines and reported scores | Not included | Need the datasets, model training and a GPU |
+| Agents, tool use, RLVR and image input | Not included | Reviewed in the paper, but not part of SEKA-FT |
+
+Confidence scores and the validation stage are this project's own additions.
 
 ## How It Works
 
@@ -339,7 +354,7 @@ flowchart LR
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
 | Correlation | [`correlation`](src/ran_rca/correlation/) | Groups evidence by network entity, starting a new group after a gap of more than 15 minutes. The pipeline then merges the groups into one incident view. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs seven yes/no checks on the evidence and creates one candidate cause for each check that fires. After validation, it ranks the candidates by score. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs eight yes/no checks on the evidence and creates one candidate cause for each check that fires. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -366,8 +381,8 @@ three records for `cell-0`:
    | Was the UE too far from the cell? | 0.0856 km | above 1.0 | No |
    | Is the antenna tilted too far down? | 30 degrees | above 20 | **Yes** |
 
-   There is also no sign of a PCI clash or a transport problem, so one candidate
-   remains: **M3, aggressive downtilt**.
+   The PCIs (0 against 20 and 4) do not clash, and there is no sign of a faster
+   neighbor or a transport problem, so one candidate remains: **M3, aggressive downtilt**.
 4. **Retrieval** adds the knowledge base entry on downtilt and edge coverage loss.
 5. **Validation** finds physical-layer evidence and no competing cause, so the score
    stays at 1.0 and the candidate is verified.
@@ -391,10 +406,11 @@ Output:
 
 ```text
 Incident demo — Root Cause Analysis
+Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps target
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
-Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, transport_check=False
+Diagnostic checks: speed_check=False, low_rb_check=False, handover_check=False, distance_check=False, downtilt_check=True, interference_check=False, neighbor_check=False, transport_check=False
 Supporting evidence: Serving cell downtilt and edge coverage loss
 Confidence score: 1.000 (verified=True)
 ```
@@ -405,6 +421,14 @@ Confidence score: 1.000 (verified=True)
 
 ```bash
 rca-pipeline path/to/evidence.json --incident-id my-incident
+```
+
+By default every check runs, and several causes can compete. Add `--ordered` to follow
+the [paper's decision path](#the-decision-path), where the first positive check
+settles the cause:
+
+```bash
+rca-pipeline path/to/evidence.json --ordered
 ```
 
 To run from a checkout without installing the package, use
@@ -435,7 +459,8 @@ print(top.code, top.score, top.verified)
 ```
 
 `explain()` returns the readable report. The candidates are also available as
-objects in `result.ranked_hypotheses`, for use in your own tools.
+objects in `result.ranked_hypotheses`, for use in your own tools. For the paper's
+decision path, pass `engine=ReasoningEngine(ordered=True)`.
 
 ## Input Format
 
@@ -463,10 +488,14 @@ data does not fire:
 | `handover_count` | Count | M2 |
 | `mechanical_downtilt_deg` | Degrees | M3 |
 | `ue_speed_kmh` | km/h | M4 |
-| `pci_mod_collision` | `true` or `false` | M5 |
+| `serving_pci`, `neighbor_pcis` | Number, list of numbers | M5 |
+| `pci_mod_collision` | `true` or `false` | M5, if the PCIs are not available |
 | `ue_distance_km` | km | M6 |
+| `downlink_throughput_mbps` | Mbps | Symptom line, M7 |
+| `neighbor_throughput_mbps` | Mbps | M7 |
 
-Other attributes, such as throughput, RSRP and SINR, are stored but not checked.
+For M5 and M7, put the serving and neighbor values in the same record. Other
+attributes, such as RSRP and SINR, are stored but not checked.
 
 **How imperfect data is handled**
 
@@ -480,10 +509,10 @@ Other attributes, such as throughput, RSRP and SINR, are stored but not checked.
 ## Diagnostic Checks
 
 Each check asks one question a RAN engineer would ask while troubleshooting. Codes
-M1 to M6 follow the paper's example case. The paper gives limits for M1, M4 and M6; it
+M1 to M7 follow the paper's example case. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
-M8. Unlike the paper, every check runs each time
-([details](#from-the-paper-to-the-code)).
+M8. By default every check runs; use `--ordered` for the
+paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
 |---|---|---|---|---|
@@ -491,8 +520,9 @@ M8. Unlike the paper, every check runs each time
 | M2 | Frequent handovers | `handover_count` is 3 or more | Each cell change can briefly interrupt data | RRC |
 | M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` is above 20 | The signal is weak at the cell edge | Physical |
 | M4 | Excessive UE speed | `ue_speed_kmh` is above 40 | Fast movement makes the radio link less stable | MAC/RLC |
-| M5 | PCI collision interference | `pci_mod_collision` is `true` | A neighbor cell interferes with the serving cell | Physical |
+| M5 | PCI collision interference | A neighbor has the same PCI mod 30, or `pci_mod_collision` is `true` | A neighbor cell interferes with the serving cell | Physical |
 | M6 | Serving-cell coverage overshoot | `ue_distance_km` is above 1.0 | The UE is served by a cell that is too far away | Physical |
+| M7 | Faster neighboring cell | `neighbor_throughput_mbps` is above `downlink_throughput_mbps` | The UE is not on the best available cell | Physical |
 | M8 | Transport-layer bottleneck | Transport evidence appears alongside another layer | The radio link may be fine, but traffic is held up behind it | Transport |
 
 **Layer** is where validation expects to find evidence for that cause. A cause can
@@ -506,8 +536,6 @@ If no check fires, the pipeline returns a low-confidence `M0` (undetermined)
 result instead of guessing. To tune the numeric thresholds, pass a
 `DiagnosticThresholds` object to
 [`ReasoningEngine`](src/ran_rca/reasoning/engine.py).
-
-M7 in the paper (a neighboring cell provides higher throughput) is not implemented.
 
 ## Understanding the Output
 
@@ -548,19 +576,19 @@ Incident ambiguous — Root Cause Analysis
 
 #1 (score=0.700)
 Root cause candidate M4: Excessive UE mobility speed degrades throughput
-Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, transport_check=False
+Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, neighbor_check=False, transport_check=False
 Supporting evidence: Frequent handovers and mobility-driven degradation
 Confidence score: 0.700 (verified=True)
 
 #2 (score=0.700)
 Root cause candidate M1: Insufficient scheduled resource blocks
-Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, transport_check=False
+Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, neighbor_check=False, transport_check=False
 Supporting evidence: Insufficient scheduled resource blocks
 Confidence score: 0.700 (verified=True)
 
 #3 (score=0.500)
 Root cause candidate M2: Frequent handovers destabilize the connection
-Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, transport_check=False
+Diagnostic checks: speed_check=True, low_rb_check=True, handover_check=True, distance_check=False, downtilt_check=False, interference_check=False, neighbor_check=False, transport_check=False
 Supporting evidence: Frequent handovers and mobility-driven degradation
 Contradicting evidence: No direct evidence observed at layer 'rrc'
 Confidence score: 0.500 (verified=False)
@@ -628,6 +656,97 @@ into `RootCauseHypothesis` objects, and keep the validation stage. Validation
 relies on each hypothesis's `checks`, so fill those in from
 `run_diagnostic_checks`.
 
+**Prepare training data.** `build_training_example` creates examples in the paper's
+format, and `write_jsonl` saves them:
+
+```python
+from ran_rca.correlation.correlator import correlate_by_entity
+from ran_rca.ingestion.normalizer import normalize_records
+from ran_rca.training.examples import build_training_example
+
+records = [{"entity_id": "cell-0", "timestamp": 0, "ue_speed_kmh": 62}]
+group = correlate_by_entity(normalize_records(records))["cell-0"][0]
+example = build_training_example("example-1", group, label="M4")
+print(example["explanation"])
+```
+
+**Evaluate a model.** Compare predictions with known causes, using the paper's
+measures:
+
+```python
+from ran_rca.evaluation import metrics
+
+labels = ["M1", "M3", "M4", "M4"]
+predictions = ["M1", "M3", "M4", "M2"]
+print(metrics.accuracy(labels, predictions))
+print(metrics.macro_f1(labels, predictions))
+```
+
+## Docker
+
+You need [Docker](https://docs.docker.com/get-docker/). The `Dockerfile` can build two
+images:
+
+| Image | Contents | Use it to |
+|---|---|---|
+| `ran-rca` (default) | The installed `rca-pipeline` command | Diagnose incidents |
+| `ran-rca-project` | The full project: source, tests, docs, scripts and notebook file | Develop and run the tests |
+
+**Command image**
+
+```bash
+docker build -t ran-rca .
+
+# Run the bundled sample
+docker run --rm ran-rca
+
+# Run your own file, evidence.json, from the current folder
+docker run --rm -v "$PWD:/data:ro" ran-rca evidence.json --incident-id my-incident
+```
+
+**Full project image**
+
+```bash
+docker build -t ran-rca-project --target project .
+
+# Run the tests
+docker run --rm ran-rca-project
+
+# Open a shell inside the project
+docker run --rm -it ran-rca-project bash
+```
+
+Both images use Python 3.13 and run as a non-root user. To use another version, add
+`--build-arg PYTHON_VERSION=3.12`. The images are not published to a registry, so
+build them locally.
+
+## Building the Package
+
+Build the installable package from the repository root:
+
+```bash
+python -m pip install build
+python -m build
+```
+
+This creates two files in `dist/`:
+
+| File | Purpose |
+|---|---|
+| `llm_enabled_rca_for_ran-0.1.0-py3-none-any.whl` | Wheel: the ready-to-install package |
+| `llm_enabled_rca_for_ran-0.1.0.tar.gz` | Source distribution |
+
+Install the wheel in any environment with Python 3.9 or later:
+
+```bash
+pip install dist/llm_enabled_rca_for_ran-0.1.0-py3-none-any.whl
+rca-pipeline path/to/evidence.json
+```
+
+To release a new version, change `version` in [`pyproject.toml`](pyproject.toml) and
+build again. The package is not published on PyPI. Each CI run also builds it and
+attaches the files to the run as `python-package`.
+
 ## Benefits for Operators
 
 This approach is designed to help operations teams in the following ways. These are
@@ -670,7 +789,6 @@ design goals; they have not been measured in a live network.
 ## Limitations
 
 - It can only find the causes listed under [Diagnostic Checks](#diagnostic-checks).
-  M7, a faster neighboring cell, is not one of them.
 - The built-in knowledge base is a small sample. It does not search 3GPP
   specifications, vendor manuals or past incidents.
 - Knowledge base entries explain a cause but do not affect its score.
@@ -688,7 +806,6 @@ Known issues in the current code:
 | Time-window groups are merged again before reasoning | Events months apart, or from different cells, are diagnosed together |
 | Unknown record types are treated as KPIs | Mislabeled data goes unnoticed |
 | Scoring penalties are fixed in the code | They cannot be tuned like the thresholds |
-| Prompt templates have no tests | Changes could break them unnoticed |
 | PyYAML is a dependency but is not used | An unnecessary install |
 | Dependencies are listed in both `pyproject.toml` and `requirements.txt` | The two lists can drift apart |
 | CI has no linting or type checking | Style and type errors can slip through |
@@ -698,7 +815,6 @@ Known issues in the current code:
 **Near term**
 
 - Diagnose each entity and time window separately
-- Add the missing M7 check
 - Add JSON output for use by other tools
 - Add linting and type checking to CI
 
@@ -724,6 +840,9 @@ LLM-enabled-RCA-for-RAN/
 ├── .github/workflows/ci.yml      # CI: tests and smoke runs
 ├── README.md
 ├── LICENSE
+├── Dockerfile                    # Command image and full project image
+├── .dockerignore
+├── MANIFEST.in                   # Extra files for the source package
 ├── pyproject.toml
 ├── requirements.txt
 ├── configs/
@@ -750,8 +869,11 @@ LLM-enabled-RCA-for-RAN/
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── causes.py         # Root-cause catalogue
+│       │   ├── decision_path.py  # The paper's ordered checks
 │       │   └── engine.py         # Candidate generation and ranking
 │       ├── validation/           # Evidence-grounded hypothesis verification
+│       ├── training/             # Training examples in the paper's format
+│       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── pipeline.py       # run_pipeline()
 │           └── cli.py            # rca-pipeline command
@@ -761,6 +883,8 @@ LLM-enabled-RCA-for-RAN/
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification
+    ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
+    ├── test_training_and_evaluation.py  # Training examples and metrics
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
@@ -774,7 +898,8 @@ pytest
 ```
 
 The [CI workflow](.github/workflows/ci.yml) runs the tests and a sample diagnosis
-on Python 3.9, 3.12 and 3.15 for every pull request and every push to `main`.
+on Python 3.9, 3.12 and 3.15 for every pull request and every push to `main`. It also
+builds the package and both Docker images.
 
 ## Documentation
 

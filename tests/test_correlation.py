@@ -1,4 +1,5 @@
 # Author: Rajib Dash
+"""Tests for grouping evidence by entity, time and network layer."""
 from datetime import datetime, timedelta
 
 from ran_rca.common.models import Evidence, EvidenceLayer, EvidenceType
@@ -10,6 +11,7 @@ from ran_rca.correlation.correlator import (
 
 
 def _evidence(entity_id, minute, layer=EvidenceLayer.UNKNOWN, evidence_type=EvidenceType.KPI):
+    """Create evidence observed ``minute`` minutes after a fixed start time."""
     return Evidence(
         source="test",
         evidence_type=evidence_type,
@@ -20,6 +22,7 @@ def _evidence(entity_id, minute, layer=EvidenceLayer.UNKNOWN, evidence_type=Evid
 
 
 def test_correlate_by_entity_groups_by_entity():
+    """Evidence from different cells is never placed in the same group."""
     evidences = [
         _evidence("cell-1", 0),
         _evidence("cell-1", 1),
@@ -34,6 +37,7 @@ def test_correlate_by_entity_groups_by_entity():
 
 
 def test_correlate_by_entity_splits_on_large_time_gap():
+    """A gap longer than the time window starts a new group."""
     evidences = [
         _evidence("cell-1", 0),
         _evidence("cell-1", 1),
@@ -49,6 +53,7 @@ def test_correlate_by_entity_splits_on_large_time_gap():
 
 
 def test_merge_groups_combines_evidence_and_preserves_window():
+    """Merging keeps all evidence and covers the full time range."""
     evidences = [
         _evidence("cell-1", 0),
         _evidence("cell-1", 1),
@@ -65,6 +70,7 @@ def test_merge_groups_combines_evidence_and_preserves_window():
 
 
 def test_find_cross_layer_groups_filters_single_layer_groups():
+    """Only entities with evidence from several layers are kept."""
     evidences = [
         _evidence("cell-1", 0, layer=EvidenceLayer.PHYSICAL),
         _evidence("cell-1", 1, layer=EvidenceLayer.PHYSICAL),

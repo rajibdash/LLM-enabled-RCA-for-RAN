@@ -1,4 +1,5 @@
 # Author: Rajib Dash
+"""Tests for converting raw records into ``Evidence``."""
 from datetime import datetime, timezone
 
 import pytest
@@ -8,6 +9,7 @@ from ran_rca.ingestion.normalizer import normalize_record, normalize_records
 
 
 def test_normalize_record_basic_fields():
+    """Known fields are mapped, and the rest become attributes."""
     record = {
         "source": "oss_alarms",
         "entity_id": "cell-1",
@@ -31,6 +33,7 @@ def test_normalize_record_basic_fields():
 
 
 def test_normalize_record_defaults_unknown_type_and_layer():
+    """A missing type becomes KPI, and a missing layer becomes unknown."""
     record = {
         "entity_id": "cell-2",
         "timestamp": "2026-01-01T00:00:00",
@@ -48,6 +51,7 @@ def test_normalize_record_defaults_unknown_type_and_layer():
 
 @pytest.mark.parametrize("missing_field", ["entity_id", "timestamp"])
 def test_normalize_record_requires_entity_and_timestamp(missing_field):
+    """A record cannot be placed without an entity and a time."""
     record = {
         "entity_id": "cell-1",
         "timestamp": "2026-01-01T00:00:00",
@@ -59,6 +63,7 @@ def test_normalize_record_requires_entity_and_timestamp(missing_field):
 
 
 def test_normalize_records_skips_bad_records():
+    """Bad records are dropped without losing the good ones."""
     records = [
         {"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00"},
         {"entity_id": "cell-2"},  # missing timestamp -> skipped
@@ -73,6 +78,7 @@ def test_normalize_records_skips_bad_records():
 
 
 def test_normalize_record_accepts_epoch_timestamp():
+    """Unix time is read as UTC, whatever the local time zone."""
     record = {"entity_id": "cell-1", "timestamp": 0}
     evidence = normalize_record(record)
     assert evidence.timestamp == datetime(1970, 1, 1, tzinfo=timezone.utc)

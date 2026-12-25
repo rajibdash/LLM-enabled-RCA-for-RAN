@@ -449,6 +449,9 @@ This repository implements a lightweight, modular reference architecture inspire
 LLM-enabled-RCA-for-RAN/
 ├── README.md
 ├── LICENSE
+├── Dockerfile                    # Command image and full project image
+├── .dockerignore
+├── MANIFEST.in                   # Extra files for the source package
 ├── pyproject.toml
 ├── requirements.txt
 ├── configs/
@@ -475,8 +478,11 @@ LLM-enabled-RCA-for-RAN/
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── causes.py         # Root-cause catalogue
+│       │   ├── decision_path.py  # The paper's ordered checks
 │       │   └── engine.py         # Candidate generation and ranking
 │       ├── validation/           # Evidence-grounded hypothesis verification
+│       ├── training/             # Training examples in the paper's format
+│       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── pipeline.py       # run_pipeline()
 │           └── cli.py            # rca-pipeline command
@@ -486,6 +492,9 @@ LLM-enabled-RCA-for-RAN/
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification
+    ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
+    ├── test_training_and_evaluation.py  # Training examples and metrics
+    ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
 ```

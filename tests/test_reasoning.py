@@ -1,4 +1,5 @@
 # Author: Rajib Dash
+"""Tests for the diagnostic checks, candidate generation and ranking."""
 from datetime import datetime
 
 from ran_rca.common.models import Evidence, EvidenceGroup, EvidenceLayer, EvidenceType
@@ -7,6 +8,7 @@ from ran_rca.reasoning.engine import ReasoningEngine
 
 
 def _group_with_attributes(entity_id="cell-0", **attrs):
+    """Create a group with one physical-layer record holding ``attrs``."""
     group = EvidenceGroup(entity_id=entity_id)
     group.add(
         Evidence(
@@ -22,6 +24,7 @@ def _group_with_attributes(entity_id="cell-0", **attrs):
 
 
 def test_run_diagnostic_checks_detects_high_speed():
+    """Speed above the limit fires only the speed check."""
     group = _group_with_attributes(ue_speed_kmh=50.0)
     checks = run_diagnostic_checks(group)
     assert checks["speed_check"] is True
@@ -29,30 +32,35 @@ def test_run_diagnostic_checks_detects_high_speed():
 
 
 def test_run_diagnostic_checks_detects_low_rb():
+    """Too few resource blocks fire the scheduling check."""
     group = _group_with_attributes(scheduled_rbs=100.0)
     checks = run_diagnostic_checks(group, DiagnosticThresholds(low_rb_count=160.0))
     assert checks["low_rb_check"] is True
 
 
 def test_run_diagnostic_checks_respects_custom_thresholds():
+    """A speed under the supplied limit does not fire the check."""
     group = _group_with_attributes(ue_speed_kmh=35.0)
     checks = run_diagnostic_checks(group, DiagnosticThresholds(high_speed_kmh=40.0))
     assert checks["speed_check"] is False
 
 
 def test_run_diagnostic_checks_detects_interference():
+    """A reported PCI collision fires the interference check."""
     group = _group_with_attributes(pci_mod_collision=True)
     checks = run_diagnostic_checks(group)
     assert checks["interference_check"] is True
 
 
 def test_run_diagnostic_checks_no_interference_without_collision():
+    """An explicit "no collision" flag does not fire the check."""
     group = _group_with_attributes(pci_mod_collision=False)
     checks = run_diagnostic_checks(group)
     assert checks["interference_check"] is False
 
 
 def test_run_diagnostic_checks_detects_transport_cross_layer_issue():
+    """Transport evidence next to radio evidence fires the check."""
     group = EvidenceGroup(entity_id="cell-0")
     group.add(
         Evidence(
@@ -79,12 +87,14 @@ def test_run_diagnostic_checks_detects_transport_cross_layer_issue():
 
 
 def test_run_diagnostic_checks_no_transport_issue_without_cross_layer_evidence():
+    """Radio evidence alone does not point to transport."""
     group = _group_with_attributes()  # single physical-layer evidence item only
     checks = run_diagnostic_checks(group)
     assert checks["transport_check"] is False
 
 
 def test_generate_hypotheses_downtilt_case_matches_paper_example():
+    """The paper's sample case leaves downtilt as the cause."""
     # Reproduces the paper's illustrative SEKA-FT sample (ID 92TVA88GDA):
     # all mobility/RB/handover/distance checks are False, so the dominant
     # explanation should be the aggressive downtilt (M3).
@@ -108,6 +118,7 @@ def test_generate_hypotheses_downtilt_case_matches_paper_example():
 
 
 def test_generate_hypotheses_fallback_when_no_check_fires():
+    """With nothing to go on, the engine reports M0 instead of guessing."""
     group = _group_with_attributes(unrelated_metric=1)
     engine = ReasoningEngine()
     hypotheses = engine.generate_hypotheses(group)
@@ -116,6 +127,7 @@ def test_generate_hypotheses_fallback_when_no_check_fires():
 
 
 def test_rank_orders_by_score_then_supporting_evidence():
+    """Equal scores are ordered by the amount of supporting evidence."""
     engine = ReasoningEngine()
     group = _group_with_attributes(
         ue_speed_kmh=50.0,

@@ -43,3 +43,52 @@ jobs:
 
       - name: Smoke-test the run script
         run: ./scripts/run_pipeline.sh
+
+  package:
+    name: Build package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build and check
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - name: Install the wheel and run it
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.whl
+          cd /tmp && /tmp/venv/bin/rca-pipeline "$GITHUB_WORKSPACE/tests/fixtures/sample_incident.json"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-package
+          path: dist/
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the command image
+        run: docker build -t ran-rca .
+
+      - name: Run the bundled sample
+        run: docker run --rm ran-rca | tee /dev/stderr | grep -q "Root cause candidate M3"
+
+      - name: Run a mounted file
+        run: docker run --rm -v "$PWD/tests/fixtures:/data:ro" ran-rca sample_incident.json --ordered
+
+      - name: Build the project image and run its tests
+        run: |
+          docker build -t ran-rca-project --target project .
+          docker run --rm ran-rca-project

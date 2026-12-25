@@ -96,7 +96,7 @@ The `ReasoningEngine`:
 1. Runs a small set of deterministic **diagnostic checks** over an
    `EvidenceGroup` (`run_diagnostic_checks`) — e.g. `speed_check`,
    `low_rb_check`, `handover_check`, `distance_check`, `downtilt_check`,
-   `interference_check`, `transport_check` — directly mirroring the
+   `interference_check`, `neighbor_check`, `transport_check` — directly mirroring the
    SEKA-FT decision-path-control checks from Section 4.2.
 2. Generates one `RootCauseHypothesis` per positive check
    (`generate_hypotheses`), grounding each in supporting knowledge-base
@@ -119,6 +119,18 @@ RSRP/SINR/neighbor-cell patterns can produce ambiguous cases).
 into a single call, returning an `RCAResult`. `main(...)` exposes this as a
 CLI (see `scripts/run_pipeline.sh`) that reads a JSON evidence file and
 prints a ranked, explainable diagnosis.
+
+### `src/ran_rca/training`
+
+`build_training_example` turns an evidence group and its correct label into the
+paper's input/target format (Fig. 3), and `write_jsonl` saves a set of them. It
+prepares data only; no model is trained here.
+
+### `src/ran_rca/evaluation`
+
+The measures used in the paper's case study: accuracy, macro-F1, accuracy per
+cause, decision-path consistency, 95% confidence intervals, the exact McNemar and
+paired permutation tests, and Holm–Bonferroni correction.
 
 ## Human-in-the-Loop
 

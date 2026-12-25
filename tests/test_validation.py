@@ -1,4 +1,5 @@
 # Author: Rajib Dash
+"""Tests for verifying candidate causes against the evidence."""
 from datetime import datetime
 
 from ran_rca.common.models import (
@@ -16,6 +17,7 @@ from ran_rca.validation.validator import (
 
 
 def _group_with_layer_evidence(layer):
+    """Create a group with one record at the given network layer."""
     group = EvidenceGroup(entity_id="cell-0")
     group.add(
         Evidence(
@@ -30,6 +32,7 @@ def _group_with_layer_evidence(layer):
 
 
 def test_verify_hypothesis_passes_with_single_supporting_check_and_layer_evidence():
+    """One positive check plus evidence at its layer is verified."""
     group = _group_with_layer_evidence(EvidenceLayer.PHYSICAL)
     hypothesis = RootCauseHypothesis(
         code="M3",
@@ -47,6 +50,7 @@ def test_verify_hypothesis_passes_with_single_supporting_check_and_layer_evidenc
 
 
 def test_verify_hypothesis_fails_without_backing_check():
+    """A cause that no check supports is rejected."""
     group = _group_with_layer_evidence(EvidenceLayer.PHYSICAL)
     hypothesis = RootCauseHypothesis(
         code="M3",
@@ -64,6 +68,7 @@ def test_verify_hypothesis_fails_without_backing_check():
 
 
 def test_verify_hypothesis_penalizes_ambiguous_multi_check_evidence():
+    """Other positive checks lower the score."""
     group = _group_with_layer_evidence(EvidenceLayer.PHYSICAL)
     unambiguous = RootCauseHypothesis(
         code="M3",
@@ -87,6 +92,7 @@ def test_verify_hypothesis_penalizes_ambiguous_multi_check_evidence():
 
 
 def test_verify_hypothesis_flags_missing_layer_evidence():
+    """No evidence at the cause's own layer is a contradiction."""
     group = _group_with_layer_evidence(EvidenceLayer.PHYSICAL)
     hypothesis = RootCauseHypothesis(
         code="M8",
@@ -102,6 +108,7 @@ def test_verify_hypothesis_flags_missing_layer_evidence():
 
 
 def test_select_verified_filters_unverified_hypotheses():
+    """Only verified candidates are returned."""
     group = _group_with_layer_evidence(EvidenceLayer.PHYSICAL)
     good = RootCauseHypothesis(
         code="M3", description="good", layer=EvidenceLayer.PHYSICAL, score=1.0,
