@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 #: interfere with each other (cause M5 in the paper).
 PCI_MODULUS = 30
 
+#: Typical height of a phone above the ground, used with the antenna height.
+UE_HEIGHT_M = 1.5
+
 
 @dataclass
 class DiagnosticThresholds:
@@ -111,26 +114,47 @@ def _has_faster_neighbor(group: EvidenceGroup) -> bool:
     return False
 
 
-def _total_downtilt(group: EvidenceGroup) -> float:
-    """Return the steepest total antenna downtilt in degrees, or 0 if unknown.
+def _has_aggressive_downtilt(group: EvidenceGroup, limit: float) -> bool:
+    """True if an antenna points down by more than ``limit`` degrees and that
+    can explain a weak signal for the user (cause M3 in the paper).
 
     The antenna points down by its mechanical tilt plus its digital
     (electrical) tilt. They can be recorded separately, so the values are
-    collected per entity before they are added.
+    collected per entity.
     """
     by_entity: dict[str, list[Evidence]] = {}
     for evidence in group.evidences:
         by_entity.setdefault(evidence.entity_id, []).append(evidence)
-    totals = [0.0]
     for entity_id, evidences in by_entity.items():
         single = EvidenceGroup(entity_id=entity_id, evidences=evidences)
-        total = 0.0
-        for key in ("mechanical_downtilt_deg", "digital_tilt_deg"):
-            # Exports may use a number such as 255 for "default". That is not
-            # an angle, so it must not be added.
-            total += max((v for v in _numeric_values(single, key) if abs(v) <= 90), default=0.0)
-        totals.append(total)
-    return max(totals)
+        # Exports may use a number such as 255 for "default". That is not an
+        # angle, so it must not be added.
+        tilt = sum(
+            max((v for v in _numeric_values(single, key) if abs(v) <= 90), default=0.0)
+            for key in ("mechanical_downtilt_deg", "digital_tilt_deg")
+        )
+        if tilt > limit and _beam_misses_user(single, tilt):
+            return True
+    return False
+
+
+def _beam_misses_user(group: EvidenceGroup, tilt: float) -> bool:
+    """True unless geometry shows that every measured position lies within or
+    below the antenna's main beam, where too much tilt cannot be the cause.
+
+    Seen from the antenna, a user at ground distance d is atan(height / d)
+    below the horizon. Too much tilt weakens the signal of users above the
+    beam. If the beam width is unknown, the beam's center is used.
+    """
+    heights = [h for h in _numeric_values(group, "antenna_height_m") if h > UE_HEIGHT_M]
+    distances = [d for d in _numeric_values(group, "ue_distance_km") if d >= 0]
+    if not heights or not distances:
+        return True  # Not enough data to rule tilt out.
+    widths = [w for w in _numeric_values(group, "vertical_beamwidth_deg") if 0 < w <= 90]
+    upper_edge = tilt - max(widths, default=0.0) / 2
+    # The farthest position is the one most likely to be above the beam.
+    angle = math.degrees(math.atan2(max(heights) - UE_HEIGHT_M, max(distances) * 1000))
+    return angle < upper_edge
 
 
 def describe_symptom(
@@ -173,7 +197,7 @@ def run_diagnostic_checks(
     distances = _numeric_values(group, "ue_distance_km")
     checks["distance_check"] = bool(distances) and max(distances) > thresholds.overshoot_distance_km
 
-    checks["downtilt_check"] = _total_downtilt(group) > thresholds.aggressive_downtilt_deg
+    checks["downtilt_check"] = _has_aggressive_downtilt(group, thresholds.aggressive_downtilt_deg)
 
     checks["interference_check"] = _has_pci_collision(group)
     checks["neighbor_check"] = _has_faster_neighbor(group)

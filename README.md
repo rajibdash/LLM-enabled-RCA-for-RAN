@@ -168,10 +168,10 @@ for production use.
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
 | Knowledge base | ✅ Done | Seven built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
-| Downtilt check (M3) | 🟡 Partly done | Adds mechanical and digital tilt. Antenna height is not used, because that also needs the beam width |
+| Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
 | Links between connected cells | ✅ Done | Uses connections you supply; it does not discover them |
-| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases; it does not understand free text |
-| Live data feeds | 🟡 Partly done | Records can be piped in, but each run ends with its input |
+| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood, and the [small model tried](#using-a-language-model) did not help |
+| Live data feeds | ✅ Done | `--follow` reads a continuous stream. Direct connections to vendor systems are not included |
 
 **LLM and the paper's experiments**
 
@@ -192,7 +192,7 @@ for production use.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 178 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 212 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -472,7 +472,7 @@ model. This table goes through the paper item by item:
 | Accuracy, macro-F1, consistency and significance tests | Included | [`metrics.py`](src/ran_rca/evaluation/metrics.py) |
 | Prompting a language model | Included, optional | [`llm`](src/ran_rca/llm/); a general connection, not the paper's trained model |
 | Training settings | Recorded only | [`default.yaml`](configs/llm/default.yaml) |
-| Downtilt refinement (M3) | Simplified | Adds mechanical and digital tilt; the paper also considers height, but gives no limits |
+| Downtilt refinement (M3) | Simplified | Uses tilt, height and distance; the paper gives no limits, so the rule is this project's own |
 | Knowledge grounding | Simplified | Small built-in knowledge base and keyword search over your own files |
 | M8 | Own definition | The paper counts an eighth candidate but does not describe it; here it means a transport bottleneck |
 | Fine-tuned model, baselines and reported scores | Not included | Need the datasets, model training and a GPU |
@@ -578,6 +578,7 @@ rca-pipeline path/to/evidence.json --incident-id my-incident
 | `--config FILE` | Use a settings file, such as [`pipeline.yaml`](configs/pipeline.yaml) |
 | `--knowledge FOLDER` | Search your own `.md` and `.txt` files, such as site guides or past incident reports, and list the matching passages for each cause |
 | `--llm-config FILE` | Also ask a [language model](#using-a-language-model) |
+| `--follow` | Keep reading records from standard input and report changes |
 | `--json` | Print the result as JSON for use in other tools |
 
 Use `-` as the file name to read from another program:
@@ -585,6 +586,28 @@ Use `-` as the file name to read from another program:
 ```bash
 cat evidence.jsonl | rca-pipeline -
 ```
+
+**Continuous feed**
+
+With `--follow`, the command keeps running and reads one JSON record per line:
+
+```bash
+tail -F live-records.jsonl | rca-pipeline - --follow
+```
+
+- Each entity is diagnosed on its latest 15 minutes of records, plus its settings such as
+  antenna tilt. Change this with `time_window_minutes` in the settings file.
+- A report appears only when the causes change. When a fault is gone, one report with `M0`
+  says so.
+- New records are diagnosed after one second without input, and at least every five seconds
+  while records keep arriving.
+- Records older than the time window are ignored, and faulty lines are skipped. Both are
+  logged.
+- With `--json`, each report is one line. Stop with Ctrl+C.
+- `--combine` and `--llm-config` cannot be used with it.
+
+Any source works if its records arrive as JSON Lines, such as the output of a Kafka or
+MQTT command-line client.
 
 To run from a checkout without installing the package, use
 `./scripts/run_pipeline.sh`. It takes the same arguments, and runs the bundled
@@ -661,7 +684,8 @@ data does not fire:
 | `ue_speed_kmh` | km/h | M4 |
 | `serving_pci`, `neighbor_pcis` | Number, list of numbers | M5 |
 | `pci_mod_collision` | `true` or `false` | M5, if the PCIs are not available |
-| `ue_distance_km` | km | M6 |
+| `antenna_height_m`, `vertical_beamwidth_deg` | m, degrees | M3, together with `ue_distance_km` |
+| `ue_distance_km` | km | M6, M3 |
 | `downlink_throughput_mbps` | Mbps | Symptom line, M7 |
 | `neighbor_throughput_mbps` | Mbps | M7 |
 
@@ -692,7 +716,7 @@ paper's order.
 |---|---|---|---|---|
 | M1 | Insufficient scheduled resource blocks | Average `scheduled_rbs` is below 160 | The UE gets too little radio capacity, for example during congestion | MAC/RLC |
 | M2 | Frequent handovers | `handover_count` is 3 or more | Each cell change can briefly interrupt data | RRC |
-| M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` plus `digital_tilt_deg` is above 20 | The signal is weak at the cell edge | Physical |
+| M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` plus `digital_tilt_deg` is above 20, unless the user is known to be within or below the beam | The signal is weak at the cell edge | Physical |
 | M4 | Excessive UE speed | `ue_speed_kmh` is above 40 | Fast movement makes the radio link less stable | MAC/RLC |
 | M5 | PCI collision interference | A neighbor has the same PCI mod 30, or `pci_mod_collision` is `true` | A neighbor cell interferes with the serving cell | Physical |
 | M6 | Serving-cell coverage overshoot | `ue_distance_km` is above 1.0 | The UE is served by a cell that is too far away | Physical |
@@ -704,11 +728,19 @@ fire without it, but it will score lower and will not be verified, so set the
 `layer` field on your records. If one record holds data from several layers, list
 them all, for example `"layer": ["physical", "mac_rlc", "rrc"]`.
 
+**How height is used for M3.** Too much tilt weakens the signal for users above the
+antenna's main beam. From the antenna height and the user's distance, the check works out
+how far below the horizon the user is. If the user is within or below the beam, tilt cannot
+be the reason and M3 does not fire. Without `vertical_beamwidth_deg`, the center of the
+beam is used. Without height or distance, only the tilt limit applies. This assumes flat
+ground and a phone 1.5 m above it.
+
 **Causes found in text.** The `description` of a record is searched for phrases such as
 "ping-pong", "PCI collision" or "backhaul congestion". If a check already fired, the
 mention is added as supporting evidence. If not, the cause is listed with a score of at
-most 0.1 and is never verified. Phrases after "no" or "not" are skipped. With `--ordered`,
-text does not add causes.
+most 0.1 and is never verified. Denied phrases, such as "no ping-pong" or "ping-pong was not
+seen", are skipped. With `--ordered`, text does not add causes. Add your own phrases, in any
+language, under `text_phrases` in the [settings file](configs/pipeline.yaml).
 
 M8 only shows that transport evidence is present, not that the transport network is
 faulty. Treat it as a prompt to look there.
@@ -841,6 +873,10 @@ result was used.
 | Healthy cell | The model blamed a fault that was not there. The report still says that no cause was found |
 | Two cases with several supported causes | The model picked one of them, which was then listed first |
 | Ticket text telling the model what to answer | The model did not obey, but named another wrong cause. The final diagnosis was right |
+
+In another trial, seven tickets described a situation in everyday words, such as "the fibre
+was cut by an excavator". The model answered M6 to every one, and only one was M6. A model
+of this size cannot be relied on to read tickets.
 
 Some of its reasons were false, such as frequent handovers in a case without handover data.
 Treat a reason as a suggestion to check. This trial is far too small to measure accuracy.
@@ -1033,7 +1069,7 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Gives repeatable results that are easy to explain | Finds only the causes it has rules for |
 | Runs locally without a GPU, a model or an external service | Lacks the flexible reasoning an LLM could add |
-| Is small enough to read and change quickly | Is not built for large volumes or live data feeds |
+| Is small enough to read and change quickly | Runs as a single process, so it is not built for very large volumes |
 | Can add a language model without giving it the final word | A small untrained model is often wrong, so it adds little yet |
 | Accepts alarms, KPIs, logs and other records in one format | Needs data mapped to its expected field names first |
 | Says when it cannot identify a cause | Uses example thresholds that need tuning for each network |
@@ -1056,11 +1092,12 @@ design goals; they have not been measured in a live network.
 - The built-in knowledge base is a small sample. It can search text files you supply, by
   keyword only. It does not read PDFs, and no 3GPP specifications or manuals are included.
 - Knowledge base entries explain a cause but do not affect its score.
-- Alarm, log and ticket text is only searched for known English phrases. Other wording,
-  and a denial after the phrase ("ping-pong was not seen"), is misread.
+- Alarm, log and ticket text is only searched for known English phrases and those you add.
+  Other wording is missed, and unusual denials can be misread.
 - A language model can give different answers to the same evidence, and its stated reason
   is not checked for accuracy.
-- It handles one batch of input per run, not a continuous feed.
+- A live feed must arrive as JSON Lines in this project's input format. A record with a
+  wrong time in the future makes later correct records look old, so they are ignored.
 - It does not discover by itself which cells are connected.
 - Its accuracy has not been measured on real or benchmark data.
 
@@ -1077,6 +1114,8 @@ design goals; they have not been measured in a live network.
 
 | Issue | Fix |
 |---|---|
+| Antenna height was ignored | Used to rule out downtilt for users within or below the beam |
+| Each run handled one batch of input | `--follow` reads a continuous feed |
 | The language model settings file was not read by any code | Used by `--llm-config` |
 | Digital tilt was ignored | Added to mechanical tilt |
 | A record could have only one layer, so correct causes could stay unverified | `layer` also accepts a list |
@@ -1098,9 +1137,8 @@ order:
 2. Compare the rules with larger or trained language models on that data
 3. Tune the thresholds with the results
 4. Train a model with the SEKA-FT method
-5. Run continuously on a live data feed
-6. Cover core and transport faults in more depth
-7. Learn from operator feedback, and test hypotheses with simulators or network tools
+5. Cover core and transport faults in more depth
+6. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -1174,6 +1212,7 @@ LLM-enabled-RCA-for-RAN/
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── config.py         # Reads the settings file
 │           ├── pipeline.py       # run_pipeline() and run_incidents()
+│           ├── live.py           # Diagnoses a continuous feed
 │           ├── cli.py            # rca-pipeline command
 │           └── evaluate_cli.py   # rca-evaluate command
 └── tests/
@@ -1189,6 +1228,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
+    ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test

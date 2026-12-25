@@ -26,7 +26,7 @@ from ran_rca.reasoning.engine import ReasoningEngine
 from ran_rca.validation.validator import ScoringSettings, verify_hypotheses
 
 
-def _diagnose(
+def diagnose(
     group: EvidenceGroup,
     incident_id: str,
     engine: ReasoningEngine,
@@ -47,7 +47,7 @@ def _diagnose(
     )
 
 
-def _connections(group: EvidenceGroup) -> set[str]:
+def connections(group: EvidenceGroup) -> set[str]:
     """Return the entities that a group's records name in ``connected_to``."""
     names: set[str] = set()
     for evidence in group.evidences:
@@ -62,17 +62,17 @@ def _link_related(groups: list[EvidenceGroup], results: list[RCAResult], window:
     Time alone is not enough, because unrelated cells often have problems
     at the same moment. One of the two must name the other.
     """
-    connections = [_connections(group) for group in groups]
+    links = [connections(group) for group in groups]
     for i, first in enumerate(groups):
         for j, second in enumerate(groups):
             if first.entity_id == second.entity_id:
                 continue
-            linked = str(second.entity_id) in connections[i] or str(first.entity_id) in connections[j]
-            if linked and _gap(first, second) <= window:
+            linked = str(second.entity_id) in links[i] or str(first.entity_id) in links[j]
+            if linked and gap(first, second) <= window:
                 results[i].related_incidents.append(results[j].incident_id)
 
 
-def _gap(first: EvidenceGroup, second: EvidenceGroup) -> timedelta:
+def gap(first: EvidenceGroup, second: EvidenceGroup) -> timedelta:
     """Return the time between two groups, or zero if they overlap."""
     if not (first.window_start and first.window_end and second.window_start and second.window_end):
         return timedelta.max
@@ -105,7 +105,7 @@ def run_pipeline(
     all_groups = [group for groups in groups_by_entity.values() for group in groups]
     if not all_groups:
         return RCAResult(incident_id=incident_id)
-    return _diagnose(merge_groups(all_groups), incident_id, engine or ReasoningEngine(), scoring)
+    return diagnose(merge_groups(all_groups), incident_id, engine or ReasoningEngine(), scoring)
 
 
 def run_incidents(
@@ -125,7 +125,7 @@ def run_incidents(
     engine = engine or ReasoningEngine()
     groups = split_incidents(normalize_records(raw_records), time_window)
     if len(groups) == 1:
-        return [_diagnose(groups[0], incident_id, engine, scoring)]
+        return [diagnose(groups[0], incident_id, engine, scoring)]
 
     totals = Counter(group.entity_id for group in groups)
     numbers: Counter[str] = Counter()
@@ -135,6 +135,6 @@ def run_incidents(
         if totals[group.entity_id] > 1:
             numbers[group.entity_id] += 1
             name += f"/{numbers[group.entity_id]}"
-        results.append(_diagnose(group, name, engine, scoring))
+        results.append(diagnose(group, name, engine, scoring))
     _link_related(groups, results, time_window)
     return results

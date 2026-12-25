@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from collections.abc import Iterator
 from typing import Any
 
 from ran_rca.api.config import PipelineConfig, load_config
+from ran_rca.api.live import LiveMonitor, follow
 from ran_rca.api.pipeline import run_incidents, run_pipeline
 from ran_rca.common.models import RCAResult
 from ran_rca.llm.client import ChatClient, load_llm_settings
@@ -85,6 +88,39 @@ def read_engine_options(
         parser.error(f"cannot use knowledge folder: {exc}")
 
 
+def _input_lines() -> Iterator[str]:
+    """Yield lines from standard input as they arrive.
+
+    Reads the file descriptor directly. If a thread is still waiting in
+    ``sys.stdin`` when the program is stopped, Python aborts with an error.
+    """
+    try:
+        descriptor = sys.stdin.fileno()
+    except (OSError, ValueError):  # Not a real file, for example in tests.
+        yield from sys.stdin
+        return
+    rest = b""
+    while chunk := os.read(descriptor, 65536):
+        *complete, rest = (rest + chunk).split(b"\n")
+        for line in complete:
+            yield line.decode("utf-8", errors="replace")
+    if rest:
+        yield rest.decode("utf-8", errors="replace")
+
+
+def _follow_input(monitor: LiveMonitor, as_json: bool) -> int:
+    """Print each changed diagnosis until the input ends or Ctrl+C."""
+    try:
+        for result in follow(_input_lines(), monitor):
+            if as_json:
+                print(json.dumps(result.to_dict(), ensure_ascii=False), flush=True)
+            else:
+                print(result.explain(), end="\n\n", flush=True)
+    except KeyboardInterrupt:
+        pass  # The usual way to stop a feed, not an error.
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command line and return the process exit code.
 
@@ -110,11 +146,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Treat all records as one incident instead of separating them by entity and time.",
     )
+    parser.add_argument(
+        "--follow",
+        action="store_true",
+        help="Keep reading JSON Lines from standard input and report each time a diagnosis changes.",
+    )
     add_engine_options(parser)
     parser.add_argument("--json", action="store_true", help="Print the result as JSON.")
     args = parser.parse_args(argv)
 
+    if args.follow and args.input != "-":
+        parser.error("--follow reads standard input, so use - as the input")
+    if args.follow and (args.combine or args.llm_config):
+        parser.error("--follow cannot be used with --combine or --llm-config")
+
     config, engine = read_engine_options(parser, args)
+    if args.follow:
+        monitor = LiveMonitor(args.incident_id, engine, config.scoring, config.time_window)
+        return _follow_input(monitor, args.json)
     try:
         records = _load_records(args.input)
     except (OSError, ValueError) as exc:

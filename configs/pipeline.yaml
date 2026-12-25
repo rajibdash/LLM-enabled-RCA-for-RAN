@@ -31,3 +31,10 @@ ordered: false
 #     text: "Review any mechanical downtilt above 12 degrees."
 #     tags: [downtilt]
 knowledge: []
+
+# Extra phrases to look for in alarm, log and ticket text, in any language.
+# A phrase only suggests a cause; it never verifies one. Example:
+# text_phrases:
+#   M2: ["keeps changing cell", "täta handovers"]
+#   M8: ["fiber cut"]
+text_phrases: {}

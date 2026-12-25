@@ -144,6 +144,12 @@ cause, decision-path consistency, 95% confidence intervals, the exact McNemar an
 paired permutation tests, and Holm–Bonferroni correction. `benchmark.py` applies accuracy
 and macro-F1 to labeled cases and is used by the `rca-evaluate` command.
 
+### Live feeds
+
+`LiveMonitor` in `api/live.py` keeps the latest time window and the settings in force for
+each entity, and returns a result only when the causes change. `follow` reads lines in a
+separate thread and decides when to run it. The command uses both with `--follow`.
+
 ### Incidents and settings
 
 `run_incidents` diagnoses each entity and time window separately and is what the

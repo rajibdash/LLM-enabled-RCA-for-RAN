@@ -6,6 +6,7 @@ import json
 import pytest
 
 from ran_rca.api import cli
+from ran_rca.api.config import load_config
 from ran_rca.api.pipeline import run_incidents, run_pipeline
 from ran_rca.reasoning.engine import ReasoningEngine
 from ran_rca.retrieval.documents import load_folder
@@ -75,6 +76,12 @@ def test_folder_without_text_is_an_error(tmp_path):
         ("Tilt too steep after the swap", "M3"),
         ("Backhaul link degraded", "M8"),
         ("Passengers on a high-speed train", "M4"),
+        ("UE keeps bouncing back and forth between cells", "M2"),
+        ("Backhaul to the hub site is congested", "M8"),
+        ("Neighbour cell looks much stronger here", "M7"),
+        ("The cell is heavily overloaded", "M1"),
+        ("PCI collision not ruled out", "M5"),
+        ("Ping-pong still not resolved", "M2"),
     ],
 )
 def test_text_alone_suggests_but_never_verifies(text, code):
@@ -90,11 +97,34 @@ def test_text_alone_suggests_but_never_verifies(text, code):
         "Site is not overshooting",
         "Downlink throughput below 600 Mbps threshold",
         "Handover failure",
+        "Ping-pong was not seen",
+        "PCI collision has been ruled out",
+        "Backhaul is not congested",
+        "Overshooting wasn\u2019t detected",
     ],
 )
 def test_other_text_is_not_taken_as_a_cause(text):
     """Denials and unrelated words do not count."""
     assert _codes(_record(description=text)) == ["M0"]
+
+
+def test_own_phrases_from_the_settings_file(tmp_path):
+    """Phrases can be added in any language, and denials still count."""
+    path = tmp_path / "s.yaml"
+    path.write_text("text_phrases: {M2: [täta handovers], M8: [fiber cut]}", encoding="utf-8")
+    engine = load_config(str(path)).build_engine()
+    assert _codes(_record(description="Kunden ser TÄTA  handovers"), engine=engine) == ["M2"]
+    assert _codes(_record(description="No fiber cut found"), engine=engine) == ["M0"]
+    assert _codes(_record(description="Fiber cutter ordered"), engine=engine) == ["M0"]
+
+
+@pytest.mark.parametrize("text", ["{M99: [x]}", "{M2: []}", "{M2: ['']}", "{M2: word}", "[x]", "{M2: [3]}"])
+def test_invalid_phrases_are_rejected(tmp_path, text):
+    """Mistakes in the phrases are reported."""
+    path = tmp_path / "s.yaml"
+    path.write_text(f"text_phrases: {text}")
+    with pytest.raises(ValueError, match="text_phrases"):
+        load_config(str(path))
 
 
 def test_text_supports_a_measured_cause():
@@ -119,6 +149,28 @@ def test_ordered_path_ignores_text():
 def test_downtilt_adds_mechanical_and_digital(mechanical, digital, fires):
     """The sum counts, and 255 ("default" in some exports) is not an angle."""
     record = _record(mechanical_downtilt_deg=mechanical, digital_tilt_deg=digital)
+    assert (_codes(record) == ["M3"]) is fires
+
+
+@pytest.mark.parametrize(
+    ("distance_km", "width", "fires"),
+    [
+        (0.0856, None, True),  # The paper's sample: 18.5 degrees down, beam at 25
+        (0.050, None, False),  # 29.8 degrees down: below the beam's center
+        (0.065, None, True),  # 23.8 degrees down: just above the center
+        (0.065, 6, False),  # but within a beam that reaches up to 22 degrees
+        (0.0, None, False),  # Directly below the antenna
+        (None, 6, True),  # Unknown position: tilt cannot be ruled out
+    ],
+)
+def test_height_shows_whether_the_beam_misses_the_user(distance_km, width, fires):
+    """Tilt is no explanation for a user within or below the beam."""
+    record = _record(
+        mechanical_downtilt_deg=25,
+        antenna_height_m=30.1,
+        ue_distance_km=distance_km,
+        vertical_beamwidth_deg=width,
+    )
     assert (_codes(record) == ["M3"]) is fires
 
 

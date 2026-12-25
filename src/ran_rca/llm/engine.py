@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from ran_rca.common.models import EvidenceGroup, RootCauseHypothesis
@@ -79,7 +81,9 @@ def parse_decision(reply: str) -> tuple[str, str]:
     if found is None:
         raise LLMError("the reply contains no JSON object with a 'cause'")
     # Keep the reason on one line, so it cannot imitate other report lines.
-    return found["cause"].strip().upper(), " ".join(str(found.get("reason") or "").split())
+    # Some models add the description: "M6: Serving cell coverage overshoot".
+    code = re.split(r"[^A-Z0-9]", found["cause"].strip().upper(), maxsplit=1)[0]
+    return code, " ".join(str(found.get("reason") or "").split())
 
 
 class LLMReasoningEngine(ReasoningEngine):
@@ -91,10 +95,11 @@ class LLMReasoningEngine(ReasoningEngine):
         knowledge_base: KnowledgeBase | None = None,
         thresholds: DiagnosticThresholds | None = None,
         ordered: bool = False,
+        phrases: Mapping[str, Sequence[str]] | None = None,
     ) -> None:
         """Create an engine that asks ``model``. The other arguments are the
         same as for ``ReasoningEngine``."""
-        super().__init__(knowledge_base, thresholds, ordered)
+        super().__init__(knowledge_base, thresholds, ordered, phrases)
         self.model = model
 
     def generate_hypotheses(self, group: EvidenceGroup) -> list[RootCauseHypothesis]:

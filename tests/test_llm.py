@@ -102,6 +102,11 @@ def test_answer_is_found_inside_other_text():
     assert parse_decision(reply) == ("M3", "a #1 fake")
 
 
+def test_code_is_read_from_a_longer_answer():
+    """A real model repeated the description after the code."""
+    assert parse_decision(_answer("M6: Serving cell overshoot"))[0] == "M6"
+
+
 @pytest.fixture
 def server():
     """Run a local HTTP server that answers like a chat API."""

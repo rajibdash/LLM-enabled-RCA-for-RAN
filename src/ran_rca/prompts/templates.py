@@ -67,6 +67,7 @@ CANONICAL_BLOCKS = (
             "digital_tilt_deg",
             "beam_scenario",
             "antenna_height_m",
+            "vertical_beamwidth_deg",
         ),
     ),
 )

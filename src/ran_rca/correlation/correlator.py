@@ -72,6 +72,31 @@ def _facts_in_force(facts: list[Evidence], moment: datetime) -> list[Evidence]:
     return current[::-1]
 
 
+def is_standing(evidence: Evidence) -> bool:
+    """True for settings and topology, which stay valid until changed."""
+    return evidence.evidence_type in _STANDING_TYPES
+
+
+def latest_window(
+    evidences: list[Evidence], time_window: timedelta = DEFAULT_TIME_WINDOW
+) -> EvidenceGroup:
+    """Return the newest ``time_window`` of one entity's evidence, plus the
+    settings in force. Used for live feeds, where records never stop.
+
+    ``evidences`` must not be empty.
+    """
+    events = [e for e in evidences if not is_standing(e)]
+    facts = [e for e in evidences if is_standing(e)]
+    newest = max(e.timestamp for e in events or facts)
+    recent = [e for e in events if newest - e.timestamp <= time_window]
+    # As in split_incidents, settings do not change the time window.
+    in_force = _facts_in_force(facts, newest + time_window)
+    group = _as_group(evidences[0].entity_id, recent or in_force)
+    if recent:
+        group.evidences = in_force + group.evidences
+    return group
+
+
 def split_incidents(
     evidences: list[Evidence], time_window: timedelta = DEFAULT_TIME_WINDOW
 ) -> list[EvidenceGroup]:
@@ -88,8 +113,8 @@ def split_incidents(
 
     incidents: list[EvidenceGroup] = []
     for entity_id, items in by_entity.items():
-        facts = [e for e in items if e.evidence_type in _STANDING_TYPES]
-        events = [e for e in items if e.evidence_type not in _STANDING_TYPES]
+        facts = [e for e in items if is_standing(e)]
+        events = [e for e in items if not is_standing(e)]
         if not events:
             latest = max(e.timestamp for e in facts)
             incidents.append(_as_group(entity_id, _facts_in_force(facts, latest)))

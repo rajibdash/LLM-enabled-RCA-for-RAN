@@ -11,11 +11,13 @@ to a single unsupported conclusion.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
 from ran_rca.reasoning.decision_path import follow_decision_path
-from ran_rca.reasoning.text_hints import find_text_hints
+from ran_rca.reasoning.text_hints import compile_phrases, find_text_hints
 from ran_rca.retrieval.documents import default_documents
 from ran_rca.retrieval.retriever import KnowledgeBase
 
@@ -34,6 +36,7 @@ class ReasoningEngine:
         knowledge_base: KnowledgeBase | None = None,
         thresholds: DiagnosticThresholds | None = None,
         ordered: bool = False,
+        phrases: Mapping[str, Sequence[str]] | None = None,
     ) -> None:
         """Create an engine.
 
@@ -44,7 +47,10 @@ class ReasoningEngine:
                 values in ``DiagnosticThresholds``.
             ordered: Follow the paper's decision path instead of considering
                 every check.
+            phrases: Extra text phrases for each cause code, such as
+                ``{"M2": ["keeps changing cell"]}``.
         """
+        self._phrases = compile_phrases(phrases or {})
         self.ordered = ordered
         self.knowledge_base = knowledge_base or KnowledgeBase(default_documents())
         self.thresholds = thresholds or DiagnosticThresholds()
@@ -64,7 +70,7 @@ class ReasoningEngine:
             # neither add candidates nor count as ambiguity in validation.
             checks = follow_decision_path(checks)
         # The paper's path uses measurements only, so text cannot add causes to it.
-        hints = find_text_hints(group)
+        hints = find_text_hints(group, self._phrases)
         hypotheses: list[RootCauseHypothesis] = []
 
         for check_name, (code, description, layer, tag) in CHECK_TO_CAUSE.items():
