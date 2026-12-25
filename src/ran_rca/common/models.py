@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum
-from typing import Any, Dict, List, Optional
+from enum import StrEnum
+from typing import Any
 
 
-class EvidenceLayer(str, Enum):
+class EvidenceLayer(StrEnum):
     """Network layer / domain associated with a piece of evidence."""
 
     PHYSICAL = "physical"
@@ -27,7 +27,7 @@ class EvidenceLayer(str, Enum):
     UNKNOWN = "unknown"
 
 
-class EvidenceType(str, Enum):
+class EvidenceType(StrEnum):
     """Kind of telemetry source the evidence originated from."""
 
     ALARM = "alarm"
@@ -37,6 +37,7 @@ class EvidenceType(str, Enum):
     CONFIGURATION = "configuration"
     TICKET = "ticket"
     ENGINEERING_PARAMETER = "engineering_parameter"
+    UNKNOWN = "unknown"
 
 
 @dataclass
@@ -60,7 +61,7 @@ class Evidence:
     evidence_type: EvidenceType
     entity_id: str
     timestamp: datetime
-    attributes: Dict[str, Any] = field(default_factory=dict)
+    attributes: dict[str, Any] = field(default_factory=dict)
     layer: EvidenceLayer = EvidenceLayer.UNKNOWN
     description: str = ""
 
@@ -74,9 +75,9 @@ class EvidenceGroup:
     """A set of correlated evidence sharing a time window / entity scope."""
 
     entity_id: str
-    evidences: List[Evidence] = field(default_factory=list)
-    window_start: Optional[datetime] = None
-    window_end: Optional[datetime] = None
+    evidences: list[Evidence] = field(default_factory=list)
+    window_start: datetime | None = None
+    window_end: datetime | None = None
 
     def add(self, evidence: Evidence) -> None:
         """Add an item and widen the time window to include it."""
@@ -86,11 +87,11 @@ class EvidenceGroup:
         if self.window_end is None or evidence.timestamp > self.window_end:
             self.window_end = evidence.timestamp
 
-    def by_layer(self, layer: EvidenceLayer) -> List[Evidence]:
+    def by_layer(self, layer: EvidenceLayer) -> list[Evidence]:
         """Return the evidence observed at one network layer."""
         return [e for e in self.evidences if e.layer == layer]
 
-    def by_type(self, evidence_type: EvidenceType) -> List[Evidence]:
+    def by_type(self, evidence_type: EvidenceType) -> list[Evidence]:
         """Return the evidence of one kind, such as alarms or KPIs."""
         return [e for e in self.evidences if e.evidence_type == evidence_type]
 
@@ -104,9 +105,9 @@ class RootCauseHypothesis:
     description: str
     layer: EvidenceLayer = EvidenceLayer.UNKNOWN
     score: float = 0.0
-    supporting_evidence: List[str] = field(default_factory=list)
-    contradicting_evidence: List[str] = field(default_factory=list)
-    checks: Dict[str, bool] = field(default_factory=dict)
+    supporting_evidence: list[str] = field(default_factory=list)
+    contradicting_evidence: list[str] = field(default_factory=list)
+    checks: dict[str, bool] = field(default_factory=dict)
     verified: bool = False
 
     def explain(self) -> str:
@@ -130,11 +131,14 @@ class RCAResult:
     """Final, ranked output of the RCA pipeline for a given incident."""
 
     incident_id: str
-    ranked_hypotheses: List[RootCauseHypothesis] = field(default_factory=list)
+    ranked_hypotheses: list[RootCauseHypothesis] = field(default_factory=list)
     symptom: str = ""
+    entities: list[str] = field(default_factory=list)
+    window_start: datetime | None = None
+    window_end: datetime | None = None
 
     @property
-    def top_hypothesis(self) -> Optional[RootCauseHypothesis]:
+    def top_hypothesis(self) -> RootCauseHypothesis | None:
         """The highest-ranked candidate, or ``None`` if there are none."""
         return self.ranked_hypotheses[0] if self.ranked_hypotheses else None
 
@@ -143,9 +147,36 @@ class RCAResult:
         if not self.ranked_hypotheses:
             return f"Incident {self.incident_id}: no root cause candidates found."
         lines = [f"Incident {self.incident_id} — Root Cause Analysis"]
+        if self.entities:
+            lines.append(f"Affected: {', '.join(self.entities)}")
+        if self.window_start and self.window_end:
+            lines.append(f"Period: {self.window_start.isoformat()} to {self.window_end.isoformat()}")
         if self.symptom:
             lines.append(f"Symptom: {self.symptom}")
         for rank, hyp in enumerate(self.ranked_hypotheses, start=1):
             lines.append(f"\n#{rank} (score={hyp.score:.3f})")
             lines.append(hyp.explain())
         return "\n".join(lines)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the result as plain data that can be written as JSON."""
+        return {
+            "incident_id": self.incident_id,
+            "entities": self.entities,
+            "window_start": self.window_start.isoformat() if self.window_start else None,
+            "window_end": self.window_end.isoformat() if self.window_end else None,
+            "symptom": self.symptom,
+            "hypotheses": [
+                {
+                    "code": hyp.code,
+                    "description": hyp.description,
+                    "layer": hyp.layer.value,
+                    "score": round(hyp.score, 3),
+                    "verified": hyp.verified,
+                    "checks": hyp.checks,
+                    "supporting_evidence": hyp.supporting_evidence,
+                    "contradicting_evidence": hyp.contradicting_evidence,
+                }
+                for hyp in self.ranked_hypotheses
+            ],
+        }

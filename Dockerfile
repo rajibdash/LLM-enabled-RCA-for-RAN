@@ -4,7 +4,7 @@
 #   docker build -t ran-rca .                            the installed command (default)
 #   docker build -t ran-rca-project --target project .   the full project with tests
 
-ARG PYTHON_VERSION=3.13
+ARG PYTHON_VERSION=3.12
 
 FROM python:${PYTHON_VERSION}-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \

@@ -1,0 +1,33 @@
+# Settings for the RCA pipeline. Use with:
+#   rca-pipeline evidence.json --config configs/pipeline.yaml
+#
+# The values below are the defaults. Settings you leave out keep them.
+
+# Limits for the diagnostic checks.
+thresholds:
+  low_throughput_mbps: 600       # from the paper
+  high_speed_kmh: 40             # from the paper
+  low_rb_count: 160              # from the paper
+  overshoot_distance_km: 1.0     # from the paper
+  frequent_handover_count: 3     # this project's choice; tune for your network
+  aggressive_downtilt_deg: 20    # this project's choice; tune for your network
+
+# How validation lowers a candidate's score (which starts at 1.0).
+scoring:
+  ambiguity_penalty: 0.15        # for each other check that is also positive
+  missing_layer_penalty: 0.2     # if the cause's own layer has no evidence
+  verification_threshold: 0.5    # lowest score that can be verified
+
+# A longer gap than this between records of one entity starts a new incident.
+time_window_minutes: 15
+
+# true: follow the paper's decision path and stop at the first positive check.
+ordered: false
+
+# Extra knowledge entries, matched to causes by tag. Example:
+# knowledge:
+#   - doc_id: site-guide-downtilt
+#     title: "Site guide: downtilt limits"
+#     text: "Review any mechanical downtilt above 12 degrees."
+#     tags: [downtilt]
+knowledge: []

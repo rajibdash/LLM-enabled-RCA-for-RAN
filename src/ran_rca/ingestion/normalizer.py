@@ -9,8 +9,9 @@ topology/config metadata, tickets) is normalized into the common
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
 
 from ran_rca.common.models import Evidence, EvidenceLayer, EvidenceType
 
@@ -59,7 +60,7 @@ def _parse_timestamp(value: Any) -> datetime:
     if isinstance(value, datetime):
         parsed = value
     elif isinstance(value, (int, float)):
-        parsed = datetime.fromtimestamp(value, tz=timezone.utc)
+        parsed = datetime.fromtimestamp(value, tz=UTC)
     elif isinstance(value, str):
         # Support both "...Z" ISO strings and plain ISO format.
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -67,28 +68,34 @@ def _parse_timestamp(value: Any) -> datetime:
         raise TypeError(f"Unsupported timestamp value: {value!r}")
 
     if parsed.utcoffset() is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
-def normalize_record(record: Dict[str, Any]) -> Evidence:
+def normalize_record(record: dict[str, Any]) -> Evidence:
     """Normalize a single raw telemetry/incident record into ``Evidence``.
 
     The raw record is expected to contain at least ``source``,
     ``entity_id`` and ``timestamp`` keys. ``type`` and ``layer`` are
-    optionally used to classify the evidence: a missing or unrecognized
-    type becomes ``KPI``, and a layer becomes ``UNKNOWN``. Any remaining keys are treated as telemetry attributes.
+    optionally used to classify the evidence. A missing type means ``KPI``
+    and a missing layer means ``UNKNOWN``. Values that are not recognized
+    become ``UNKNOWN`` and are logged, so mislabeled data is noticed. Any
+    remaining keys are treated as telemetry attributes.
     """
     if "entity_id" not in record:
         raise ValueError("record is missing required field 'entity_id'")
     if "timestamp" not in record:
         raise ValueError("record is missing required field 'timestamp'")
 
-    raw_type = str(record.get("type", "")).strip().lower()
-    evidence_type = _TYPE_ALIASES.get(raw_type, EvidenceType.KPI)
+    raw_type = str(record.get("type") or "").strip().lower()
+    evidence_type = _TYPE_ALIASES.get(raw_type, EvidenceType.UNKNOWN) if raw_type else EvidenceType.KPI
+    if raw_type and raw_type not in _TYPE_ALIASES:
+        logger.warning("Unknown record type %r for entity %s", raw_type, record["entity_id"])
 
-    raw_layer = str(record.get("layer", "")).strip().lower()
+    raw_layer = str(record.get("layer") or "").strip().lower()
     layer = _LAYER_ALIASES.get(raw_layer, EvidenceLayer.UNKNOWN)
+    if raw_layer and raw_layer not in _LAYER_ALIASES and raw_layer != EvidenceLayer.UNKNOWN.value:
+        logger.warning("Unknown layer %r for entity %s", raw_layer, record["entity_id"])
 
     # Everything that is not part of the fixed schema is telemetry.
     reserved = {"source", "entity_id", "timestamp", "type", "layer", "description"}
@@ -105,7 +112,7 @@ def normalize_record(record: Dict[str, Any]) -> Evidence:
     )
 
 
-def normalize_records(records: Iterable[Dict[str, Any]]) -> List[Evidence]:
+def normalize_records(records: Iterable[dict[str, Any]]) -> list[Evidence]:
     """Normalize a batch of raw records into a list of ``Evidence``.
 
     Records that cannot be parsed (missing required fields, bad
@@ -114,7 +121,7 @@ def normalize_records(records: Iterable[Dict[str, Any]]) -> List[Evidence]:
     record is logged as a warning (including the reason and a preview of
     the offending record) so data-quality issues remain diagnosable.
     """
-    normalized: List[Evidence] = []
+    normalized: list[Evidence] = []
     for record in records:
         try:
             normalized.append(normalize_record(record))

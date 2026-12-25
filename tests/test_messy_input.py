@@ -1,6 +1,6 @@
 # Author: Rajib Dash
 """Regression tests: messy operator data must not stop the pipeline."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -27,7 +27,7 @@ def _record(timestamp="2026-01-01T00:00:00", **fields):
 def test_timestamps_are_normalized_to_utc(value):
     """Every supported style describes the same instant in UTC."""
     parsed = normalize_record(_record(value)).timestamp
-    assert parsed == datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert parsed == datetime(2026, 1, 1, tzinfo=UTC)
     assert parsed.utcoffset() == timedelta(0)
 
 

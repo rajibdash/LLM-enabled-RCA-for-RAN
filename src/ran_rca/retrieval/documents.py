@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List
 
 
 @dataclass
@@ -13,10 +12,10 @@ class KnowledgeDocument:
     doc_id: str
     title: str
     text: str
-    tags: List[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
 
 
-def default_documents() -> List[KnowledgeDocument]:
+def default_documents() -> list[KnowledgeDocument]:
     """A small built-in seed knowledge base covering common telecom RCA
     failure domains referenced throughout the paper (coverage/downtilt,
     mobility/handover, resource scheduling, interference, transport)."""

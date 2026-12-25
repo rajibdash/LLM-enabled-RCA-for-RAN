@@ -7,7 +7,7 @@ name = "llm-enabled-rca-for-ran"
 version = "0.1.0"
 description = "Structured, evidence-grounded LLM-enabled root cause analysis (RCA) reference pipeline for telecom RAN networks."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{ name = "Rajib Dash" }]
@@ -18,7 +18,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "build>=1.0",
+    "mypy>=2.0",
     "pytest>=7.0",
+    "ruff>=0.17",
+    "types-PyYAML>=6.0",
 ]
 
 [project.scripts]
@@ -30,3 +33,16 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+# Errors, unused code, import order, likely bugs and outdated syntax.
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+disallow_untyped_defs = true

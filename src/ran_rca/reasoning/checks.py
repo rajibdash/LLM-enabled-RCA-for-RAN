@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any
 
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer
 
@@ -38,14 +38,14 @@ class DiagnosticThresholds:
     aggressive_downtilt_deg: float = 20.0
 
 
-def _numeric_values(group: EvidenceGroup, key: str) -> List[float]:
+def _numeric_values(group: EvidenceGroup, key: str) -> list[float]:
     """Collect the usable numeric values of one attribute across a group.
 
     Numbers stored as text (e.g. ``"90"``) are converted. Values that are
     not finite numbers are skipped with a warning, so one bad reading does
     not stop the diagnosis.
     """
-    values: List[float] = []
+    values: list[float] = []
     for evidence in group.evidences:
         raw = evidence.get(key)
         if raw is None:
@@ -121,16 +121,16 @@ def describe_symptom(
         return ""
     lowest = min(values)
     relation = "below" if lowest < target else "not below"
-    return f"Lowest downlink throughput {lowest:g} Mbps, {relation} the {target:g} Mbps target"
+    return f"Lowest downlink throughput {lowest:g} Mbps, {relation} the {target:g} Mbps threshold"
 
 
 def run_diagnostic_checks(
     group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
-) -> Dict[str, bool]:
+) -> dict[str, bool]:
     """Reduce an evidence group to a compact set of interpretable
     diagnostic checks (Step 1 of SEKA-FT's two-step explanation design)."""
     thresholds = thresholds or DiagnosticThresholds()
-    checks: Dict[str, bool] = {}
+    checks: dict[str, bool] = {}
 
     # Most checks use the worst value seen, because one bad moment is enough
     # to cause a problem. Missing data never makes a check positive.

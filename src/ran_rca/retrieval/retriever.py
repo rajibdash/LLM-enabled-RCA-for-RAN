@@ -11,8 +11,6 @@ of the pipeline has a concrete interface to build against.
 """
 from __future__ import annotations
 
-from typing import Dict, List
-
 from ran_rca.retrieval.documents import KnowledgeDocument, default_documents
 
 
@@ -24,21 +22,21 @@ class KnowledgeBase:
     described in the paper's discussion of RAG-based knowledge grounding.
     """
 
-    def __init__(self, documents: List[KnowledgeDocument] | None = None) -> None:
+    def __init__(self, documents: list[KnowledgeDocument] | None = None) -> None:
         """Load the given documents, or the built-in samples if none are given."""
-        self._documents: Dict[str, KnowledgeDocument] = {}
-        for doc in documents or default_documents():
+        self._documents: dict[str, KnowledgeDocument] = {}
+        for doc in default_documents() if documents is None else documents:
             self.add(doc)
 
     def add(self, document: KnowledgeDocument) -> None:
         """Add a document, replacing any existing one with the same ``doc_id``."""
         self._documents[document.doc_id] = document
 
-    def all(self) -> List[KnowledgeDocument]:
+    def all(self) -> list[KnowledgeDocument]:
         """Return every document, in the order added."""
         return list(self._documents.values())
 
-    def search(self, query: str, top_k: int = 3) -> List[KnowledgeDocument]:
+    def search(self, query: str, top_k: int = 3) -> list[KnowledgeDocument]:
         """Return up to ``top_k`` documents ranked by naive keyword overlap
         with ``query`` (case-insensitive substring/token matching)."""
         query_tokens = {tok for tok in query.lower().split() if tok}
@@ -51,6 +49,6 @@ class KnowledgeBase:
         scored.sort(key=lambda pair: pair[0], reverse=True)
         return [doc for _, doc in scored[:top_k]]
 
-    def search_by_tag(self, tag: str) -> List[KnowledgeDocument]:
+    def search_by_tag(self, tag: str) -> list[KnowledgeDocument]:
         """Return every document that carries exactly this tag."""
         return [doc for doc in self._documents.values() if tag in doc.tags]

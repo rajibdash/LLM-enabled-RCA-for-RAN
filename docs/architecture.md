@@ -132,6 +132,13 @@ The measures used in the paper's case study: accuracy, macro-F1, accuracy per
 cause, decision-path consistency, 95% confidence intervals, the exact McNemar and
 paired permutation tests, and Holm–Bonferroni correction.
 
+### Incidents and settings
+
+`run_incidents` diagnoses each entity and time window separately and is what the
+command uses. `run_pipeline` combines all records into one incident. `load_config`
+reads thresholds, scoring, the time window and extra knowledge from a YAML file such
+as `configs/pipeline.yaml`.
+
 ## Human-in-the-Loop
 
 Nothing in this pipeline takes autonomous remediation action. The final

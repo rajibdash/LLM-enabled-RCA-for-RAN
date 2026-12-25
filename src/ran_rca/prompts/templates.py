@@ -10,8 +10,8 @@ format.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
-from typing import Iterable, List
 
 from ran_rca.common.models import Evidence, EvidenceGroup, RootCauseHypothesis
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
@@ -147,7 +147,7 @@ def build_two_step_explanation(hypothesis: RootCauseHypothesis) -> str:
     )
 
 
-def build_candidate_summary(hypotheses: List[RootCauseHypothesis]) -> str:
+def build_candidate_summary(hypotheses: list[RootCauseHypothesis]) -> str:
     """Summarize all candidates considered, including ones that were
     ultimately ruled out — supports operator trust/auditability."""
     lines = ["Candidate root causes considered:"]

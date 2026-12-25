@@ -10,7 +10,7 @@ train a model.
 from __future__ import annotations
 
 import json
-from typing import Dict, Iterable
+from collections.abc import Iterable
 
 from ran_rca.common.models import EvidenceGroup
 from ran_rca.prompts.templates import build_context_block
@@ -35,7 +35,7 @@ def build_training_example(
     group: EvidenceGroup,
     label: str,
     thresholds: DiagnosticThresholds | None = None,
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """Return one example with ``id``, ``input_text``, ``explanation`` and
     ``final_decision``. ``label`` is the correct cause, ``M1`` to ``M7``."""
     if label not in PAPER_CANDIDATES:
@@ -68,7 +68,7 @@ def build_training_example(
     }
 
 
-def write_jsonl(examples: Iterable[Dict[str, str]], path: str) -> int:
+def write_jsonl(examples: Iterable[dict[str, str]], path: str) -> int:
     """Write examples as JSON Lines and return how many were written."""
     count = 0
     with open(path, "w", encoding="utf-8") as handle:

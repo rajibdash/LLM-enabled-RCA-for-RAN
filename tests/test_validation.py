@@ -10,7 +10,7 @@ from ran_rca.common.models import (
     RootCauseHypothesis,
 )
 from ran_rca.validation.validator import (
-    VERIFICATION_THRESHOLD,
+    ScoringSettings,
     select_verified,
     verify_hypothesis,
 )
@@ -45,7 +45,7 @@ def test_verify_hypothesis_passes_with_single_supporting_check_and_layer_evidenc
     verified = verify_hypothesis(hypothesis, group)
 
     assert verified.verified is True
-    assert verified.score >= VERIFICATION_THRESHOLD
+    assert verified.score >= ScoringSettings().verification_threshold
     assert not verified.contradicting_evidence
 
 

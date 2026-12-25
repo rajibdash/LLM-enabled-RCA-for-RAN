@@ -7,17 +7,15 @@ negative, the remaining causes are examined together.
 """
 from __future__ import annotations
 
-from typing import Dict, List
-
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
 
 #: Step 1 checks, in the order used by the paper.
 ORDERED_CHECKS = ("speed_check", "low_rb_check", "handover_check", "distance_check")
 
 
-def follow_decision_path(checks: Dict[str, bool]) -> Dict[str, bool]:
+def follow_decision_path(checks: dict[str, bool]) -> dict[str, bool]:
     """Return only the check results the ordered path would look at."""
-    visited: Dict[str, bool] = {}
+    visited: dict[str, bool] = {}
     for name in ORDERED_CHECKS:
         visited[name] = checks.get(name, False)
         if visited[name]:
@@ -28,7 +26,7 @@ def follow_decision_path(checks: Dict[str, bool]) -> Dict[str, bool]:
     return visited
 
 
-def average_candidates(total: int = 8, checks: int = len(ORDERED_CHECKS)) -> List[float]:
+def average_candidates(total: int = 8, checks: int = len(ORDERED_CHECKS)) -> list[float]:
     """Average number of candidates left before and after each check, if
     all causes are equally likely (Fig. 5f: 8, 6.25, 4.75, 3.5, 2.5)."""
     if not 0 <= checks < total:
@@ -38,7 +36,7 @@ def average_candidates(total: int = 8, checks: int = len(ORDERED_CHECKS)) -> Lis
     return [(k + (total - k) ** 2) / total for k in range(checks + 1)]
 
 
-def remaining_causes(checks: Dict[str, bool]) -> List[str]:
+def remaining_causes(checks: dict[str, bool]) -> list[str]:
     """Return the cause codes left after the four ordered checks."""
     for name in ORDERED_CHECKS:
         if checks.get(name, False):

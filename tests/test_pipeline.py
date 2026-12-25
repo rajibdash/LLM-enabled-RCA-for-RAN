@@ -10,7 +10,7 @@ FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_incident.json"
 
 def _load_sample_records():
     """Load the raw records of the bundled sample incident."""
-    with open(FIXTURE_PATH, "r", encoding="utf-8") as handle:
+    with open(FIXTURE_PATH, encoding="utf-8") as handle:
         return json.load(handle)["records"]
 
 

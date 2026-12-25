@@ -1,6 +1,6 @@
 <h1 align="center">LLM-Enabled Root Cause Analysis for RAN</h1>
 
-<p align="center"><a href="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml"><img src="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.9%2B-blue?logo=python&amp;logoColor=white" alt="Python 3.9+"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License: GPL v3"></a> <a href="docs/paper/AI-ML-or-LLM-RCA.pdf"><img src="https://img.shields.io/badge/paper-IEEE%20WCM-00629B?logo=ieee" alt="Paper: IEEE WCM"></a></p>
+<p align="center"><a href="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml"><img src="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&amp;logoColor=white" alt="Python 3.12+"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License: GPL v3"></a> <a href="docs/paper/AI-ML-or-LLM-RCA.pdf"><img src="https://img.shields.io/badge/paper-IEEE%20WCM-00629B?logo=ieee" alt="Paper: IEEE WCM"></a></p>
 
 Structured, evidence-grounded root cause analysis (RCA) for telecom RAN, 5G and
 6G networks. This is a reference implementation inspired by the paper *"Large
@@ -18,6 +18,7 @@ Communications Magazine).
   - [Background and Key Terms](#background-and-key-terms)
   - [Objective, Purpose and Vision](#objective-purpose-and-vision)
   - [Current Status](#current-status)
+    - [Work Items](#work-items)
   - [The Research Paper](#the-research-paper)
     - [The Problem](#the-problem)
     - [From Rules to LLMs](#from-rules-to-llms)
@@ -87,6 +88,8 @@ stations to the **core network**, which manages connections and links to the
 internet. A user only sees "slow data", but the fault can be in any of these parts,
 and one fault often causes symptoms in several places.
 
+These are general definitions, not quotations from the paper.
+
 | Term | Meaning |
 |---|---|
 | RCA | Root cause analysis: finding the underlying cause of a problem, not just its symptoms |
@@ -120,29 +123,63 @@ final decision. The aim is to assist network engineers, not to replace them.
 
 ## Current Status
 
-This is an early reference implementation (version 0.1.0), suitable for learning
-and prototyping. It is not ready for production use.
+This is an early reference implementation (version 0.1.0), suitable for learning and
+prototyping. The rule-based pipeline is complete and tested. The LLM part is prepared
+but not built, and nothing has been tested on live network data, so it is not ready
+for production use.
 
-| Area | Status |
-|---|---|
-| Ingestion, correlation, reasoning and validation | Working |
-| Command line and Python interface | Working |
-| Automated tests and CI | Working |
-| Knowledge base | Basic: seven built-in entries, looked up by tag |
-| Prompt templates | Available and tested, but not used by the pipeline |
-| Training examples and evaluation measures | Available as Python functions |
-| Package build and Docker images | Built and tested in CI |
-| LLM configuration file | Example only; not loaded by the code |
-| LLM-based reasoning | Not implemented; reasoning uses fixed rules |
-| SEKA-FT training code and model | Not included |
-| Evaluation on TeleLogs or TelecomTS | Not done for this code |
+### Work Items
+
+✅ Done · 🟡 Partly done · ❌ Not done
+
+**Pipeline**
+
+| Work item | Status | Notes |
+|---|---|---|
+| Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
+| Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
+| Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
+| The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
+| Validation and scoring | ✅ Done | Penalties can be changed |
+| Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
+| Text and JSON reports | ✅ Done | |
+| Knowledge base | 🟡 Partly done | Seven built-in entries plus your own; no search over specifications or manuals |
+| Downtilt check (M3) | 🟡 Partly done | Mechanical tilt only; digital tilt and height are not used |
+| Analysis of alarm, log and ticket text | ❌ Not done | The text is stored but not interpreted |
+| Live data feeds | ❌ Not done | Input is a file |
+
+**LLM and the paper's experiments**
+
+| Work item | Status | Notes |
+|---|---|---|
+| Prompts with the paper's evidence blocks | ✅ Done | Not used by the pipeline itself |
+| Training examples in the paper's format | ✅ Done | Prepares data only |
+| Evaluation measures and significance tests | ✅ Done | |
+| LLM connected to the pipeline | ❌ Not done | [`default.yaml`](configs/llm/default.yaml) is an example and is not loaded |
+| SEKA-FT model training | ❌ Not done | Needs the datasets and a GPU |
+| Evaluation on TeleLogs and TelecomTS | ❌ Not done | The accuracy of this code is unknown |
+| Baselines from the paper | ❌ Not done | |
+| Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
+
+**Project**
+
+| Work item | Status | Notes |
+|---|---|---|
+| Automated tests | ✅ Done | 105 tests, on Python 3.12 to 3.15 |
+| Linting and type checks | ✅ Done | Run in CI |
+| Python package build | ✅ Done | Built and installed in CI |
+| Docker images | ✅ Done | Built and run in CI |
+| Paper summary with all figures | ✅ Done | |
+| Publishing to PyPI or a container registry | ❌ Not done | Build locally for now |
 
 ## The Research Paper
 
 This section summarizes the paper this project is based on, so you can follow the
 ideas without reading it first. The full text is in the
 [PDF](docs/paper/AI-ML-or-LLM-RCA.pdf) and on
-[arXiv (2609.02805)](https://arxiv.org/abs/2609.02805).
+[arXiv (2609.02805)](https://arxiv.org/abs/2609.02805). All figures in this section
+come from the paper, which its authors released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 The paper makes two contributions: an overview of how telecom RCA has evolved
 towards LLMs, and **SEKA-FT** (Structured Evidence- and Knowledge-Aligned
@@ -168,6 +205,19 @@ weaknesses:
 
 ### From Rules to LLMs
 
+<p align="center"><a href="docs/paper/figures/fig1-rca-approaches.png"><img src="docs/paper/figures/fig1-rca-approaches.png" alt="One trouble report processed by a rule-based engine, a machine learning model and an LLM, each with a different kind of output" width="100%"></a></p>
+
+**Figure 1. Three ways to diagnose the same problem.** One trouble report, at the top,
+goes to three systems. It combines alarms, KPIs, context such as cell ID and time, and
+an operator's note about video lag in a stadium.
+
+- **Left, rule-based:** a pattern matcher compares the report with known signatures. A
+  match gives a known cause; anything new is escalated to an expert.
+- **Middle, machine learning:** a model trained offline returns a predicted cause, a
+  confidence value and other likely causes, but little explanation.
+- **Right, LLM-based:** the model reasons step by step, looks up documents and past
+  tickets, and can query tools. Its report includes evidence and suggested actions.
+
 | Approach | How it works | Output | Main weakness |
 |---|---|---|---|
 | Rule-based | Matches alarms and KPIs to known patterns and thresholds | A known fault category, or escalation to an expert | Fails on new patterns; rules are hard to maintain |
@@ -178,6 +228,17 @@ The paper's central point is that adding an LLM is not enough. What matters is
 controlling how the model gets from evidence to a decision.
 
 ### Four Ways to Use LLMs for RCA
+
+<p align="center"><a href="docs/paper/figures/fig2-llm-techniques.png"><img src="docs/paper/figures/fig2-llm-techniques.png" alt="Four columns showing the steps of chain-of-thought, retrieval-augmented generation, agentic orchestration and verifiable reasoning" width="100%"></a></p>
+
+**Figure 2. Four LLM techniques, from least to most connected to the real network.**
+Read each column from top to bottom:
+
+- **Chain-of-thought** works through the network layers inside the model.
+- **Retrieval** adds outside documents before the model answers.
+- **Agents** call tools such as a network simulator and react to the feedback.
+- **RLVR** forms a loop: the model proposes an action, a digital twin or network tries
+  it, and the change in KPIs becomes the reward.
 
 The paper orders these techniques by how closely they connect the model to the real
 network:
@@ -198,13 +259,18 @@ Training data for RCA often has only a short label, such as "M3", for each case.
 small model trained on labels alone tends to learn shortcuts. SEKA-FT also teaches it
 the path from evidence to decision, in three stages:
 
-```mermaid
-flowchart LR
-    A[Raw telemetry] --> B["Stage 1<br/>Organize the evidence"]
-    B --> C["Stage 2<br/>Run checks in order"]
-    C --> D["Stage 3<br/>Explain with evidence and knowledge"]
-    D --> E[Explanation and final cause]
-```
+<p align="center"><a href="docs/paper/figures/fig4-seka-ft-framework.png"><img src="docs/paper/figures/fig4-seka-ft-framework.png" alt="The three stages of SEKA-FT, from raw telemetry to a structured explanation and final decision" width="100%"></a></p>
+
+**Figure 4. The SEKA-FT framework, read from left to right.**
+
+- **Input:** large tables of telemetry, usually with only one label per case.
+- **Stage 1** sorts the evidence into fixed blocks (1A) and filters out noise (1B).
+- **Stage 2** shows a tree of possible reasoning paths. The true/false checks cut
+  branches until few candidates remain, ending in M3 in this example.
+- **Stage 3** turns the check results (layer 1) and domain knowledge (layer 2) into the
+  explanation used for training.
+- **Bottom arrow:** the intended effect of each stage, from less varied input to
+  explainable results.
 
 | Stage | What it does | Why it helps |
 |---|---|---|
@@ -219,6 +285,15 @@ Stage 1 uses four evidence blocks:
 - **Trajectory-level events:** number of handovers
 - **Serving cell engineering parameters:** antenna tilt, azimuth and height
 
+<p align="center"><a href="docs/paper/figures/fig3-sample-input-output.png"><img src="docs/paper/figures/fig3-sample-input-output.png" alt="The paper's sample case, with the evidence blocks as input and a two-step explanation and final decision as output" width="100%"></a></p>
+
+**Figure 3. One training example.** The upper part is the input: the task, seven
+possible causes and the measured evidence in its fixed blocks. The lower part is what
+the model learns to write: the four check results (Step 1), what they rule out (Step 2)
+and the final decision, M3. This repository's
+[sample incident](tests/fixtures/sample_incident.json) uses measurements from this case. The
+alarm record and the timestamps in it were added by this project.
+
 The training target holds the check results, the explanation and the final decision
 as one sequence. The explanations are generated automatically from the correct label,
 the check results and templates based on domain rules.
@@ -228,25 +303,18 @@ the check results and templates based on domain rules.
 The paper starts with eight possible causes and runs four checks in order. A positive
 check can identify the cause directly; a negative one removes that cause.
 
-```mermaid
-flowchart TD
-    A[8 candidates] --> B{Speed too high?}
-    B -- Yes --> M4[M4: UE speed]
-    B -- No --> C{Too few resource blocks?}
-    C -- Yes --> M1[M1: Scheduling]
-    C -- No --> D{Frequent handovers?}
-    D -- Yes --> M2[M2: Handovers]
-    D -- No --> E{Too far from the cell?}
-    E -- Yes --> M6[M6: Overshoot]
-    E -- No --> F[M3, M5, M7 or M8 remain]
-    F --> G[Final decision using domain knowledge]
-```
+<p align="center"><a href="docs/paper/figures/fig5f-candidate-reduction.png"><img src="docs/paper/figures/fig5f-candidate-reduction.png" alt="Flowchart of the four ordered checks, next to a line falling from 8 candidates to 1" width="100%"></a></p>
+
+**Figure 5(f). How the checks narrow the search.** On the left, each check either names
+a cause (M4, M1, M2 or M6) or passes the case on. If all four are negative, M3, M5, M7
+and M8 remain for the final step. On the right is the average number of candidates left
+after each check.
 
 If all causes are equally likely, the average number of candidates left falls from 8
 to 6.25, 4.75, 3.5 and then 2.5 after each check.
 
 In the paper's sample case, throughput drops to 420.88 Mbps, below the 600 Mbps
-target. All four checks are negative, so attention turns to the antenna settings, and
+limit used in the task. All four checks are negative, so attention turns to the antenna settings, and
 the answer is M3 (excessive downtilt).
 
 ### Experiments
@@ -280,6 +348,43 @@ repository.** Higher is better, and 1.0 is perfect.
 weight, so rare faults count as much as common ones. "Prompting only" is called
 in-context learning (ICL) in the paper, and "fine-tuning" is supervised fine-tuning
 (SFT).
+
+**The same results as charts**
+
+These charts show TeleLogs results. Use the table above for exact values: some bars in
+the paper's charts differ slightly from it. For example, the 32B accuracy bar is drawn at
+about 0.10, while the table says 0.126. Values marked "about" below were read from the
+charts by eye.
+
+<p align="center"><a href="docs/paper/figures/fig5a-method-comparison.png"><img src="docs/paper/figures/fig5a-method-comparison.png" alt="Bar chart of accuracy and macro-F1 for five methods, with SEKA-FT far above the rest" width="100%"></a></p>
+
+**Figure 5(a). Comparison of methods.** Dark bars are accuracy and light bars are
+macro-F1. Structured input alone gives a modest gain. The full SEKA-FT method stands far
+above all the others.
+
+<p align="center"><a href="docs/paper/figures/fig5b-convergence.png"><img src="docs/paper/figures/fig5b-convergence.png" alt="Line chart of scores over 12 epochs for four training methods" width="100%"></a></p>
+
+**Figure 5(b). Learning over time.** Solid lines are accuracy and dashed lines are
+macro-F1. SEKA-FT starts at about 0.65, passes 0.8 by the third epoch and ends at its
+highest level. Structured input stays below 0.3, and the other two stay near zero.
+
+<p align="center"><a href="docs/paper/figures/fig5c-model-size.png"><img src="docs/paper/figures/fig5c-model-size.png" alt="Bar chart of prompted 1.5B, 7B and 32B models next to the 1.5B SEKA-FT model" width="100%"></a></p>
+
+**Figure 5(c). Effect of model size.** Larger prompted models do slightly better, but
+even the 32B model stays far below the 1.5B model trained with SEKA-FT.
+
+<p align="center"><a href="docs/paper/figures/fig5d-path-consistency.png"><img src="docs/paper/figures/fig5d-path-consistency.png" alt="Bar chart of the consistency of four diagnostic checks for four training methods" width="100%"></a></p>
+
+**Figure 5(d). Consistency of the reasoning.** Each color is one diagnostic check:
+overshoot, handovers, speed and resource blocks. SEKA-FT is close to 1.0 on all four.
+Structured input does well only on the speed check.
+
+<p align="center"><a href="docs/paper/figures/fig5e-accuracy-by-cause.png"><img src="docs/paper/figures/fig5e-accuracy-by-cause.png" alt="Line chart of accuracy for eight root-cause classes, C1 to C8, over 12 episodes" width="100%"></a></p>
+
+**Figure 5(e). Accuracy for each root cause.** Each line is one cause, C1 to C8, over 12
+episodes. C2 and C8 are almost perfect throughout. C3 and C4 start near zero and improve
+quickly, while C1 drops before recovering. C3 and C1 finish lowest, at about 0.8 and 0.85.
+The paper does not say how C1 to C8 match the M codes.
 
 What the results show:
 
@@ -352,7 +457,7 @@ flowchart LR
 | Stage | Module | What it does |
 |---|---|---|
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
-| Correlation | [`correlation`](src/ran_rca/correlation/) | Groups evidence by network entity, starting a new group after a gap of more than 15 minutes. The pipeline then merges the groups into one incident view. |
+| Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport. |
 | Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs eight yes/no checks on the evidence and creates one candidate cause for each check that fires. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
@@ -390,7 +495,7 @@ three records for `cell-0`:
 
 ## Quick Start
 
-Requires Python 3.9 or later.
+Requires Python 3.12 or later.
 
 ```bash
 git clone https://github.com/rajibdash/LLM-enabled-RCA-for-RAN.git
@@ -406,7 +511,9 @@ Output:
 
 ```text
 Incident demo — Root Cause Analysis
-Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps target
+Affected: cell-0
+Period: 2026-01-01T00:00:05+00:00 to 2026-01-01T00:00:10+00:00
+Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
@@ -423,13 +530,13 @@ Confidence score: 1.000 (verified=True)
 rca-pipeline path/to/evidence.json --incident-id my-incident
 ```
 
-By default every check runs, and several causes can compete. Add `--ordered` to follow
-the [paper's decision path](#the-decision-path), where the first positive check
-settles the cause:
-
-```bash
-rca-pipeline path/to/evidence.json --ordered
-```
+| Option | Effect |
+|---|---|
+| `--incident-id NAME` | Name shown in the report |
+| `--ordered` | Follow the [paper's decision path](#the-decision-path): the first positive check settles the cause. By default every check runs and several causes can compete |
+| `--combine` | Treat all records as one incident instead of separating them by entity and time |
+| `--config FILE` | Use a settings file, such as [`pipeline.yaml`](configs/pipeline.yaml) |
+| `--json` | Print the result as JSON for use in other tools |
 
 To run from a checkout without installing the package, use
 `./scripts/run_pipeline.sh`. It takes the same arguments, and runs the bundled
@@ -462,11 +569,13 @@ print(top.code, top.score, top.verified)
 objects in `result.ranked_hypotheses`, for use in your own tools. For the paper's
 decision path, pass `engine=ReasoningEngine(ordered=True)`.
 
+`run_pipeline` treats all records as one incident. To separate them by entity and time,
+as the command does, use `run_incidents`. It takes the same arguments and returns a list
+of results.
+
 ## Input Format
 
-The input is a JSON list of records, or an object with a `records` list. Put one
-incident in each file: all records in a run are combined into a single diagnosis,
-even if they come from different cells. See
+The input is a JSON list of records, or an object with a `records` list. See
 [sample_incident.json](tests/fixtures/sample_incident.json) for a full example.
 
 | Field | Required | Description |
@@ -478,6 +587,16 @@ even if they come from different cells. See
 | `layer` | No | `physical`, `mac_rlc`, `rrc`, `transport`, `core`, `configuration` or `service`; defaults to `unknown` |
 | `description` | No | Free text, such as alarm details |
 | Any other field | No | Kept as a telemetry attribute |
+
+**How records are grouped**
+
+- Each `entity_id` is diagnosed separately. A gap of more than 15 minutes between its
+  records starts a new incident.
+- Records of type `configuration`, `topology` and `engineering_parameter` describe
+  settings that stay in force. The latest value is used for every later incident of
+  that entity.
+- If records from different entities belong together, such as a cell and the transport
+  link behind it, use `--combine` to diagnose them as one incident.
 
 The diagnostic checks read these attributes. All are optional, and a check with no
 data does not fire:
@@ -505,11 +624,14 @@ attributes, such as RSRP and SINR, are stored but not checked.
   UTC. Different timestamp styles can be mixed in one file.
 - Numbers stored as text, such as `"90"`, are converted. Values that are not numbers,
   such as `"n/a"`, are ignored with a logged warning.
+- An unrecognized `type` or `layer` is kept as `unknown` and logged.
 
 ## Diagnostic Checks
 
 Each check asks one question a RAN engineer would ask while troubleshooting. Codes
-M1 to M7 follow the paper's example case. The paper gives limits for M1, M4 and M6; it
+M1 to M7 follow the paper's example case. The
+explanations in the "why" column are general radio knowledge, not statements from the
+paper. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
 M8. By default every check runs; use `--ordered` for the
 paper's order.
@@ -539,7 +661,8 @@ result instead of guessing. To tune the numeric thresholds, pass a
 
 ## Understanding the Output
 
-Each candidate in the report includes:
+Each report starts with the affected entity, the period covered and the throughput
+symptom, if throughput was supplied. Each candidate then includes:
 
 - **Root cause candidate:** the code and description of the suspected cause
 - **Diagnostic checks:** the result of every check, including those that ruled causes out
@@ -549,7 +672,8 @@ Each candidate in the report includes:
 
 A candidate starts at 1.0. It loses 0.15 for each other check that fired, and 0.2
 if there is no evidence from its own network layer. It is verified if it scores at
-least 0.5 and has no contradicting evidence. The score is a rule-based indicator,
+least 0.5 and has no contradicting evidence. These values can be changed in the
+[settings file](configs/pipeline.yaml). The score is a rule-based indicator,
 not a probability.
 
 For example, this record triggers three checks at once:
@@ -573,6 +697,8 @@ The result keeps all three candidates and shows that the evidence is ambiguous:
 
 ```text
 Incident ambiguous — Root Cause Analysis
+Affected: cell-7
+Period: 2026-01-01T00:00:00+00:00 to 2026-01-01T00:00:00+00:00
 
 #1 (score=0.700)
 Root cause candidate M4: Excessive UE mobility speed degrades throughput
@@ -610,7 +736,15 @@ came from the MAC layer. More evidence from that layer would help settle it.
 
 ## Extending the Pipeline
 
-**Tune the thresholds and add knowledge.** Pass your own engine to `run_pipeline`:
+**Change the settings without code.** Copy [`pipeline.yaml`](configs/pipeline.yaml),
+edit the thresholds, scoring, time window or knowledge entries, and pass it to the
+command. Misspelled settings are reported as errors:
+
+```bash
+rca-pipeline path/to/evidence.json --config my-settings.yaml
+```
+
+**Change them in Python.** Pass your own engine to `run_pipeline`:
 
 ```python
 from ran_rca.api.pipeline import run_pipeline
@@ -716,8 +850,8 @@ docker run --rm ran-rca-project
 docker run --rm -it ran-rca-project bash
 ```
 
-Both images use Python 3.13 and run as a non-root user. To use another version, add
-`--build-arg PYTHON_VERSION=3.12`. The images are not published to a registry, so
+Both images use Python 3.12 and run as a non-root user. To use another version, add
+`--build-arg PYTHON_VERSION=3.13`. The images are not published to a registry, so
 build them locally.
 
 ## Building the Package
@@ -736,7 +870,7 @@ This creates two files in `dist/`:
 | `llm_enabled_rca_for_ran-0.1.0-py3-none-any.whl` | Wheel: the ready-to-install package |
 | `llm_enabled_rca_for_ran-0.1.0.tar.gz` | Source distribution |
 
-Install the wheel in any environment with Python 3.9 or later:
+Install the wheel in any environment with Python 3.12 or later:
 
 ```bash
 pip install dist/llm_enabled_rca_for_ran-0.1.0-py3-none-any.whl
@@ -781,9 +915,9 @@ design goals; they have not been measured in a live network.
 | Separate stages for each step | Each stage can be tested or replaced alone | More structure than a single script needs |
 | Rules before an LLM | Predictable, and a baseline to compare a model against | New faults need new rules |
 | Yes/no checks | Easy to read and audit | A value just under a threshold counts the same as a normal one |
-| Fixed scoring penalties | Simple to follow by hand | Not calibrated, so scores are not probabilities |
-| In-memory knowledge base | No database to set up | Does not scale, and additions are lost when the program ends |
-| One merged view per incident | Combines evidence across cells and layers | Unrelated events in the same input can be mixed together |
+| Simple scoring penalties | Easy to follow by hand and to change | Not calibrated, so scores are not probabilities |
+| In-memory knowledge base | No database to set up; entries can come from the settings file | Does not scale to large document collections |
+| Separate diagnosis per entity and time | Unrelated faults stay apart | Links between entities are missed unless you use `--combine` |
 | Operator makes the final decision | Safer, and builds trust | No automatic repair |
 
 ## Limitations
@@ -794,42 +928,45 @@ design goals; they have not been measured in a live network.
 - Knowledge base entries explain a cause but do not affect its score.
 - Alarm text, log messages and ticket notes are stored but not analyzed. Only the
   numeric and true/false fields listed under Diagnostic Checks are used.
-- It analyzes one incident at a time from a file, not a continuous feed.
+- It reads files, not a continuous feed.
+- It does not detect by itself that events in different cells are related.
 - Its accuracy has not been measured on real or benchmark data.
 
 ## Technical Debt
 
-Known issues in the current code:
+**Open**
 
 | Issue | Effect |
 |---|---|
-| Time-window groups are merged again before reasoning | Events months apart, or from different cells, are diagnosed together |
-| Unknown record types are treated as KPIs | Mislabeled data goes unnoticed |
-| Scoring penalties are fixed in the code | They cannot be tuned like the thresholds |
-| PyYAML is a dependency but is not used | An unnecessary install |
-| Dependencies are listed in both `pyproject.toml` and `requirements.txt` | The two lists can drift apart |
-| CI has no linting or type checking | Style and type errors can slip through |
+| A record has a single layer, although one drive-test record can cover several | A correct cause may be left unverified because its layer looks empty |
+| `configs/llm/default.yaml` is not read by any code | It can drift from what an LLM integration will need |
+| Tests use made-up and sample data only | Real data may reveal other problems |
+
+**Recently fixed**
+
+| Issue | Fix |
+|---|---|
+| Different cells and times were diagnosed together | Separate diagnosis for each entity and time window |
+| Unknown record types were treated as KPIs | Marked as unknown and logged |
+| Scoring penalties were fixed in the code | Set in the settings file or in Python |
+| PyYAML was installed but not used | Now reads the settings file |
+| Dependencies were listed twice | `requirements.txt` now points to `pyproject.toml` |
+| CI had no linting or type checks | Ruff and mypy run on every change |
+| Mixed timestamps and numbers stored as text stopped the run | Converted automatically |
+| Missing or invalid files caused a long error trace | Short error message |
 
 ## Future Improvements
 
-**Near term**
+The [work items](#work-items) marked as not done are the main candidates. In rough
+order:
 
-- Diagnose each entity and time window separately
-- Add JSON output for use by other tools
-- Add linting and type checking to CI
-
-**Medium term**
-
-- Connect an LLM through the existing prompt templates, keeping validation in place
-- Load the LLM settings from the configuration file
-- Replace the sample knowledge base with search over specifications and past incidents
-- Measure accuracy on TeleLogs and TelecomTS
-
-**Long term**
-
-- Cover core and transport network faults in more depth
-- Use operator feedback to improve thresholds, knowledge and models
-- Let the system test its own hypotheses with simulators or network tools
+1. Allow several layers per record
+2. Measure accuracy on TeleLogs and TelecomTS
+3. Connect an LLM through the existing prompts, keeping validation in place
+4. Replace the sample knowledge base with search over specifications and past incidents
+5. Use digital tilt and antenna height in the downtilt check
+6. Detect related events across cells, and cover core and transport faults in more depth
+7. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -846,13 +983,15 @@ LLM-enabled-RCA-for-RAN/
 ├── pyproject.toml
 ├── requirements.txt
 ├── configs/
-│   └── llm/default.yaml          # Example LLM configuration
+│   ├── pipeline.yaml             # Pipeline settings with their default values
+│   └── llm/default.yaml          # Example LLM configuration (not loaded)
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
 │   └── paper/
 │       ├── AI-ML-or-LLM-RCA.md   # Paper notes & this project's design
-│       └── AI-ML-or-LLM-RCA.pdf  # Source paper (primary reference)
+│       ├── AI-ML-or-LLM-RCA.pdf  # Source paper (primary reference)
+│       └── figures/              # Figures from the paper
 ├── notebooks/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
@@ -875,7 +1014,8 @@ LLM-enabled-RCA-for-RAN/
 │       ├── training/             # Training examples in the paper's format
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       └── api/                  # Pipeline entry point & CLI
-│           ├── pipeline.py       # run_pipeline()
+│           ├── config.py         # Reads the settings file
+│           ├── pipeline.py       # run_pipeline() and run_incidents()
 │           └── cli.py            # rca-pipeline command
 └── tests/
     ├── fixtures/                 # Sample evidence data
@@ -885,6 +1025,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_validation.py        # Evidence-grounded verification
     ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
     ├── test_training_and_evaluation.py  # Training examples and metrics
+    ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
@@ -894,12 +1035,15 @@ LLM-enabled-RCA-for-RAN/
 
 ```bash
 pip install -e ".[dev]"
-pytest
+
+pytest          # Run the tests
+ruff check .    # Check style and likely bugs
+mypy            # Check types
 ```
 
-The [CI workflow](.github/workflows/ci.yml) runs the tests and a sample diagnosis
-on Python 3.9, 3.12 and 3.15 for every pull request and every push to `main`. It also
-builds the package and both Docker images.
+The [CI workflow](.github/workflows/ci.yml) runs these checks for every pull request and
+every push to `main`, with the tests on Python 3.12, 3.13, 3.14 and 3.15. It also builds
+the package and both Docker images.
 
 ## Documentation
 
@@ -910,8 +1054,8 @@ builds the package and both Docker images.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Please run `pytest` before opening a pull
-request, and add tests for any change in behavior. The
+Bug reports and pull requests are welcome. Please run `pytest`, `ruff check .` and `mypy`
+before opening a pull request, and add tests for any change in behavior. The
 [technical debt](#technical-debt) list is a good place to start.
 
 ## Disclaimer

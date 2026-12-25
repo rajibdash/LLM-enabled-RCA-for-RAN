@@ -1,4 +1,5 @@
 graft tests
 graft scripts
+graft configs
 include docs/*.md
 global-exclude __pycache__ *.py[cod]

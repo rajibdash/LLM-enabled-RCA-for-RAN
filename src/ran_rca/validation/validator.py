@@ -8,17 +8,30 @@ grouping by time happens in the correlation stage.
 """
 from __future__ import annotations
 
-from typing import List
+from dataclasses import dataclass
 
 from ran_rca.common.models import EvidenceGroup, RootCauseHypothesis
 
-#: Minimum score (after contradiction penalties) required to mark a
-#: hypothesis as verified.
-VERIFICATION_THRESHOLD = 0.5
+
+@dataclass
+class ScoringSettings:
+    """How evidence problems lower a candidate's score.
+
+    The values are this project's own choices, not taken from the paper.
+    """
+
+    #: Taken off for each other check that is also positive.
+    ambiguity_penalty: float = 0.15
+    #: Taken off if there is no evidence from the cause's own layer.
+    missing_layer_penalty: float = 0.2
+    #: Lowest score at which a candidate can be verified.
+    verification_threshold: float = 0.5
 
 
 def verify_hypothesis(
-    hypothesis: RootCauseHypothesis, group: EvidenceGroup
+    hypothesis: RootCauseHypothesis,
+    group: EvidenceGroup,
+    scoring: ScoringSettings | None = None,
 ) -> RootCauseHypothesis:
     """Validate a single hypothesis against its originating evidence group.
 
@@ -29,6 +42,7 @@ def verify_hypothesis(
     - Flags a contradiction if the evidence group has no evidence at all
       for the hypothesis' declared layer.
     """
+    scoring = scoring or ScoringSettings()
     checks = hypothesis.checks or {}
     positive_checks = [name for name, value in checks.items() if value]
 
@@ -43,14 +57,14 @@ def verify_hypothesis(
     # More than one simultaneous positive check reduces confidence in any
     # single hypothesis (ambiguous evidence), matching the paper's note
     # that overlapping RSRP/SINR/neighbor-cell patterns can confuse causes.
-    ambiguity_penalty = 0.15 * max(0, len(positive_checks) - 1)
+    ambiguity_penalty = scoring.ambiguity_penalty * max(0, len(positive_checks) - 1)
 
     layer_evidence = group.by_layer(hypothesis.layer)
     if not layer_evidence and hypothesis.layer.value != "unknown":
         hypothesis.contradicting_evidence.append(
             f"No direct evidence observed at layer '{hypothesis.layer.value}'"
         )
-        layer_penalty = 0.2
+        layer_penalty = scoring.missing_layer_penalty
     else:
         layer_penalty = 0.0
 
@@ -59,20 +73,22 @@ def verify_hypothesis(
     # AND there is no unresolved contradicting evidence (e.g. no evidence
     # was observed at its declared layer).
     hypothesis.verified = (
-        hypothesis.score >= VERIFICATION_THRESHOLD
+        hypothesis.score >= scoring.verification_threshold
         and not hypothesis.contradicting_evidence
     )
     return hypothesis
 
 
 def verify_hypotheses(
-    hypotheses: List[RootCauseHypothesis], group: EvidenceGroup
-) -> List[RootCauseHypothesis]:
+    hypotheses: list[RootCauseHypothesis],
+    group: EvidenceGroup,
+    scoring: ScoringSettings | None = None,
+) -> list[RootCauseHypothesis]:
     """Verify a batch of hypotheses in place, returning the same list."""
-    return [verify_hypothesis(h, group) for h in hypotheses]
+    return [verify_hypothesis(h, group, scoring) for h in hypotheses]
 
 
-def select_verified(hypotheses: List[RootCauseHypothesis]) -> List[RootCauseHypothesis]:
+def select_verified(hypotheses: list[RootCauseHypothesis]) -> list[RootCauseHypothesis]:
     """Return only the hypotheses that passed verification, preserving
     their relative order (callers typically rank before verifying)."""
     return [h for h in hypotheses if h.verified]

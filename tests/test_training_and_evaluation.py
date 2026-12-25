@@ -27,9 +27,9 @@ def test_average_candidates_matches_paper():
 
 
 def test_symptom_uses_paper_target():
-    """Throughput is compared with the 600 Mbps target and reported."""
+    """Throughput is compared with the 600 Mbps threshold and reported."""
     result = run_pipeline(RECORDS)
-    assert result.symptom == "Lowest downlink throughput 420.88 Mbps, below the 600 Mbps target"
+    assert result.symptom == "Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold"
     assert result.symptom in result.explain()
     healthy = run_pipeline([dict(entity_id="a", timestamp=0, downlink_throughput_mbps=700)])
     assert "not below" in healthy.symptom
@@ -42,7 +42,8 @@ def test_training_example_follows_paper_sample(tmp_path):
     assert "M7: A neighboring cell provides higher throughput." in example["input_text"]
     assert "Bottleneck Snapshot:" in example["input_text"]
     assert example["explanation"].startswith(
-        "[Step 1]: speed_check: False. low_rb_check: False. handover_check: False. distance_check: False. [Step 2]:"
+        "[Step 1]: speed_check: False. low_rb_check: False. "
+        "handover_check: False. distance_check: False. [Step 2]:"
     )
     assert "Ruled out: M4, M1, M2, M6." in example["explanation"]
     assert example["final_decision"] == "M3"

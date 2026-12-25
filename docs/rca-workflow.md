@@ -24,7 +24,7 @@ flowchart TD
 | 1. Problem Definition & Scope | Define the symptom, affected entity/region, and time window of the incident. | Caller supplies `incident_id` and a scoped set of `raw_records` to `run_pipeline`. |
 | 2. Data Acquisition & Ingestion | Collect raw telemetry (alarms, KPIs, logs, config, tickets) and normalize into `Evidence`. | `src/ran_rca/ingestion/normalizer.py: normalize_records` |
 | 3. Retrieval & Evidence Selection | Retrieve relevant domain knowledge / historical patterns for grounding. | `src/ran_rca/retrieval/retriever.py: KnowledgeBase.search` / `search_by_tag` |
-| 4. Context Construction | Correlate evidence by entity/time window into a structured context. | `src/ran_rca/correlation/correlator.py: correlate_by_entity`, `merge_groups` |
+| 4. Context Construction | Correlate evidence by entity/time window into a structured context. | `src/ran_rca/correlation/correlator.py: split_incidents` (one group per entity and time window), or `correlate_by_entity` and `merge_groups` when everything is combined |
 | 5. Candidate Cause Generation | Run diagnostic checks and generate multiple candidate root causes. | `src/ran_rca/reasoning/engine.py: ReasoningEngine.generate_hypotheses` |
 | 6. Evidence-Grounded Evaluation | Validate each candidate against the evidence; penalize ambiguity/missing-layer evidence. | `src/ran_rca/validation/validator.py: verify_hypotheses` |
 | 7. Ranking & Final Diagnosis | Rank candidates by score and supporting evidence; build the final result. | `src/ran_rca/reasoning/engine.py: ReasoningEngine.rank`, `src/ran_rca/common/models.py: RCAResult` |

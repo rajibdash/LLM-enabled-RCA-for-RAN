@@ -11,8 +11,6 @@ to a single unsupported conclusion.
 """
 from __future__ import annotations
 
-from typing import List
-
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
@@ -50,7 +48,7 @@ class ReasoningEngine:
         self.knowledge_base = knowledge_base or KnowledgeBase(default_documents())
         self.thresholds = thresholds or DiagnosticThresholds()
 
-    def generate_hypotheses(self, group: EvidenceGroup) -> List[RootCauseHypothesis]:
+    def generate_hypotheses(self, group: EvidenceGroup) -> list[RootCauseHypothesis]:
         """Generate candidate root causes from a correlated evidence group.
 
         Every check that fires produces a corresponding hypothesis with an
@@ -64,7 +62,7 @@ class ReasoningEngine:
             # Drop the checks after the first positive one, so that they
             # neither add candidates nor count as ambiguity in validation.
             checks = follow_decision_path(checks)
-        hypotheses: List[RootCauseHypothesis] = []
+        hypotheses: list[RootCauseHypothesis] = []
 
         for check_name, (code, description, layer, tag) in CHECK_TO_CAUSE.items():
             if not checks.get(check_name):
@@ -97,7 +95,7 @@ class ReasoningEngine:
 
         return hypotheses
 
-    def rank(self, hypotheses: List[RootCauseHypothesis]) -> List[RootCauseHypothesis]:
+    def rank(self, hypotheses: list[RootCauseHypothesis]) -> list[RootCauseHypothesis]:
         """Rank candidates by score, descending. Ties are broken by the
         amount of supporting evidence (more supporting evidence ranks
         higher)."""
@@ -107,7 +105,7 @@ class ReasoningEngine:
             reverse=True,
         )
 
-    def generate_and_rank(self, group: EvidenceGroup) -> List[RootCauseHypothesis]:
+    def generate_and_rank(self, group: EvidenceGroup) -> list[RootCauseHypothesis]:
         """Generate and rank candidates in one step, without validation.
 
         ``run_pipeline`` ranks after validation instead, because validation

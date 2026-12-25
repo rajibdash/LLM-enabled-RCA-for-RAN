@@ -1,6 +1,6 @@
 # Author: Rajib Dash
 """Tests for converting raw records into ``Evidence``."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -24,7 +24,7 @@ def test_normalize_record_basic_fields():
 
     assert evidence.source == "oss_alarms"
     assert evidence.entity_id == "cell-1"
-    assert evidence.timestamp == datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert evidence.timestamp == datetime(2026, 1, 1, tzinfo=UTC)
     assert evidence.evidence_type == EvidenceType.ALARM
     assert evidence.layer == EvidenceLayer.PHYSICAL
     assert evidence.description == "Downlink throughput degraded"
@@ -81,4 +81,4 @@ def test_normalize_record_accepts_epoch_timestamp():
     """Unix time is read as UTC, whatever the local time zone."""
     record = {"entity_id": "cell-1", "timestamp": 0}
     evidence = normalize_record(record)
-    assert evidence.timestamp == datetime(1970, 1, 1, tzinfo=timezone.utc)
+    assert evidence.timestamp == datetime(1970, 1, 1, tzinfo=UTC)

@@ -65,6 +65,10 @@ The evolution of RCA can be viewed as a shift from deterministic rule matching, 
 - **Data-driven ML methods** improve scalability by learning statistical patterns from historical telemetry. They can detect anomalies, classify faults, and rank possible root causes from large volumes of KPIs, alarms, and logs. However, most ML-based RCA methods still operate as input-to-label mapping systems — they output a probability distribution or a predicted class but do not explicitly describe how different pieces of evidence support candidate root causes. Their performance also depends strongly on training-data coverage and distribution stability.
 - **LLMs** introduce a new opportunity because they can combine structured telemetry, textual descriptions, engineering knowledge, and operational instructions within a unified reasoning interface. Compared with conventional classifiers, LLMs can generate human-readable diagnostic traces and support multi-step analysis across heterogeneous evidence sources. However, the presence of language-level reasoning ability does not automatically make LLMs reliable RCA engines. Without structured evidence alignment, an LLM may produce plausible but unsupported explanations, follow unstable reasoning paths, or rely on superficial correlations between input fragments and root-cause labels.
 
+<p align="center"><a href="figures/fig1-rca-approaches.png"><img src="figures/fig1-rca-approaches.png" alt="Rule-based, machine learning and LLM-based RCA compared" width="100%"></a></p>
+
+*Fig. 1. The same trouble report handled by a rule-based engine, a trained model and an LLM. The outputs range from a known category, to a label with a confidence value, to a full report with evidence and actions.*
+
 The paper's Fig. 1 compares the three approaches on the same trouble report, which combines alarms, a KPI snapshot, context metadata and a free-text operator note:
 
 - **Alarms and events:** throughput degradation, radio link or handover failures, high PRB utilization
@@ -104,6 +108,10 @@ An agentic LLM system differs from a standard chatbot in its ability to use tool
 Verifiable reasoning refers to a paradigm where the model's output is judged not just by its linguistic fluency, but by its ability to satisfy checkable conditions or rewards. Standard LLMs are typically aligned using human preference, which is subjective and may not reflect technical truth. In the **Reinforcement Learning with Verifiable Rewards (RLVR)** paradigm, a network environment such as a high-fidelity simulator or digital twin can serve as a feedback source. After the LLM proposes a diagnostic path and mitigation action, the system evaluates whether target KPIs such as throughput, packet loss, or handover failure rate improve. Successful reasoning trajectories can be reinforced, while ineffective ones can be penalized. This shifts the alignment objective from human preference alone to operational effectiveness under network constraints.
 
 ### 3.5 Summary of the Progression
+
+<p align="center"><a href="figures/fig2-llm-techniques.png"><img src="figures/fig2-llm-techniques.png" alt="Flow of CoT, RAG, agentic orchestration and RLVR" width="100%"></a></p>
+
+*Fig. 2. Four LLM-enabled techniques. External grounding increases from left to right.*
 
 Fig. 2 shows the flow of each technique, with external grounding increasing from first to last:
 
@@ -146,6 +154,10 @@ Canonical context structuring normalizes heterogeneous RCA context into consiste
 Canonical structuring provides a stable input interface between heterogeneous telecom telemetry and LLM-based diagnostic reasoning.
 
 #### Illustrative SEKA-FT Input/Output Sample (ID 92TVA88GDA)
+
+<p align="center"><a href="figures/fig3-sample-input-output.png"><img src="figures/fig3-sample-input-output.png" alt="SEKA-FT sample input and output" width="100%"></a></p>
+
+*Fig. 3. A sample SEKA-FT input and output. The text version follows.*
 
 ```text
 Input: Analyze the 5G wireless network drive-test user plane data and engineering
@@ -220,6 +232,10 @@ The overall SEKA-FT pipeline proceeds in three stages:
 
 During fine-tuning, SEKA-FT optimizes a **token-level causal language modeling objective** over the structured target sequence, with prompt tokens masked out. The structured target jointly encodes the intermediate diagnostic path, evidence-grounded hypothesis refinement, and final RCA decision — preserving the dependency chain from observed telecom evidence, to diagnostic reasoning, to root-cause identification. Rather than supervising these elements independently, SEKA-FT couples them within a unified **evidence-to-path-to-decision** learning structure, improving supervision density, hallucination resistance, reasoning stability, and the traceability of RCA outputs.
 
+<p align="center"><a href="figures/fig4-seka-ft-framework.png"><img src="figures/fig4-seka-ft-framework.png" alt="The three stages of SEKA-FT" width="100%"></a></p>
+
+*Fig. 4. The SEKA-FT framework: context alignment, decision-path control, and evidence- and knowledge-aligned supervision.*
+
 **Notes from Fig. 4.** The figure lists four challenges in the raw input: high-dimensional mixed evidence, sparse labels, unstable reasoning in small models, and root-cause label formats that change. Its output is described as robust to such format changes, and it names 3GPP specifications, vendor manuals and knowledge-graph constraints as knowledge sources. The figure sums up the intended effect of each stage: Stage 1 lowers input variance, Stage 2 shrinks the hypothesis space and reduces shortcut learning, and Stage 3 raises supervision density and hallucination resistance. It also shows the alignment objective as three parts (label, path consistency and explanation alignment), while the text describes a single causal language modeling objective over the whole target sequence.
 
 ---
@@ -251,6 +267,30 @@ All results are averaged over ten independent runs with 95% confidence intervals
 | SFT + Structured Input | 0.256 ± 0.018 | 0.234 ± 0.016 |
 | SFT + Explanation | 0.030 ± 0.005 | 0.020 ± 0.004 |
 | **SEKA-FT** | **0.942 ± 0.006** | **0.937 ± 0.007** |
+
+<p align="center"><a href="figures/fig5a-method-comparison.png"><img src="figures/fig5a-method-comparison.png" alt="Accuracy and macro-F1 by method" width="100%"></a></p>
+
+*Fig. 5(a). SEKA-FT is far ahead of every baseline on TeleLogs.*
+
+<p align="center"><a href="figures/fig5b-convergence.png"><img src="figures/fig5b-convergence.png" alt="Scores over 12 epochs" width="100%"></a></p>
+
+*Fig. 5(b). SEKA-FT improves quickly and stays high; the other methods stay low.*
+
+<p align="center"><a href="figures/fig5c-model-size.png"><img src="figures/fig5c-model-size.png" alt="Prompted models by size against SEKA-FT" width="100%"></a></p>
+
+*Fig. 5(c). Larger prompted models help only a little.*
+
+<p align="center"><a href="figures/fig5d-path-consistency.png"><img src="figures/fig5d-path-consistency.png" alt="Consistency of four checks by method" width="100%"></a></p>
+
+*Fig. 5(d). SEKA-FT is near 1.0 on all four diagnostic checks.*
+
+<p align="center"><a href="figures/fig5e-accuracy-by-cause.png"><img src="figures/fig5e-accuracy-by-cause.png" alt="Accuracy of eight causes over 12 episodes" width="100%"></a></p>
+
+*Fig. 5(e). C2 and C8 are nearly perfect; C1 and C3 finish lowest.*
+
+<p align="center"><a href="figures/fig5f-candidate-reduction.png"><img src="figures/fig5f-candidate-reduction.png" alt="Four ordered checks and the average candidates left" width="100%"></a></p>
+
+*Fig. 5(f). Four ordered checks cut the average from 8 candidates to 2.5.*
 
 Key observations:
 
@@ -455,13 +495,15 @@ LLM-enabled-RCA-for-RAN/
 ├── pyproject.toml
 ├── requirements.txt
 ├── configs/
-│   └── llm/default.yaml          # Example LLM configuration
+│   ├── pipeline.yaml             # Pipeline settings with their default values
+│   └── llm/default.yaml          # Example LLM configuration (not loaded)
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
 │   └── paper/
 │       ├── AI-ML-or-LLM-RCA.md   # Paper notes & this project's design
-│       └── AI-ML-or-LLM-RCA.pdf  # Source paper (primary reference)
+│       ├── AI-ML-or-LLM-RCA.pdf  # Source paper (primary reference)
+│       └── figures/              # Figures from the paper
 ├── notebooks/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
@@ -484,7 +526,8 @@ LLM-enabled-RCA-for-RAN/
 │       ├── training/             # Training examples in the paper's format
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       └── api/                  # Pipeline entry point & CLI
-│           ├── pipeline.py       # run_pipeline()
+│           ├── config.py         # Reads the settings file
+│           ├── pipeline.py       # run_pipeline() and run_incidents()
 │           └── cli.py            # rca-pipeline command
 └── tests/
     ├── fixtures/                 # Sample evidence data
@@ -494,6 +537,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_validation.py        # Evidence-grounded verification
     ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
     ├── test_training_and_evaluation.py  # Training examples and metrics
+    ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
