@@ -13,10 +13,35 @@ Communications Magazine).
 
 ## Contents
 
-- **About:** [Overview](#overview) · [Objective, Purpose and Vision](#objective-purpose-and-vision) · [Current Status](#current-status) · [Why Structured RCA](#why-structured-rca) · [From the Paper to the Code](#from-the-paper-to-the-code) · [How It Works](#how-it-works)
-- **Using it:** [Quick Start](#quick-start) · [Usage](#usage) · [Input Format](#input-format) · [Diagnostic Checks](#diagnostic-checks) · [Understanding the Output](#understanding-the-output) · [Extending the Pipeline](#extending-the-pipeline)
-- **Assessment:** [Benefits for Operators](#benefits-for-operators) · [Advantages and Disadvantages](#advantages-and-disadvantages) · [Design Trade-offs](#design-trade-offs) · [Limitations](#limitations) · [Technical Debt](#technical-debt) · [Future Improvements](#future-improvements)
-- **Reference:** [Paper Results](#paper-results) · [Repository Structure](#repository-structure) · [Development](#development) · [Documentation](#documentation) · [Contributing](#contributing) · [Disclaimer](#disclaimer) · [License](#license)
+- **About**
+  - [Overview](#overview)
+  - [Objective, Purpose and Vision](#objective-purpose-and-vision)
+  - [Current Status](#current-status)
+  - [Why Structured RCA](#why-structured-rca)
+  - [From the Paper to the Code](#from-the-paper-to-the-code)
+  - [How It Works](#how-it-works)
+- **Using it**
+  - [Quick Start](#quick-start)
+  - [Usage](#usage)
+  - [Input Format](#input-format)
+  - [Diagnostic Checks](#diagnostic-checks)
+  - [Understanding the Output](#understanding-the-output)
+  - [Extending the Pipeline](#extending-the-pipeline)
+- **Assessment**
+  - [Benefits for Operators](#benefits-for-operators)
+  - [Advantages and Disadvantages](#advantages-and-disadvantages)
+  - [Design Trade-offs](#design-trade-offs)
+  - [Limitations](#limitations)
+  - [Technical Debt](#technical-debt)
+  - [Future Improvements](#future-improvements)
+- **Reference**
+  - [Paper Results](#paper-results)
+  - [Repository Structure](#repository-structure)
+  - [Development](#development)
+  - [Documentation](#documentation)
+  - [Contributing](#contributing)
+  - [Disclaimer](#disclaimer)
+  - [License](#license)
 
 ## Overview
 
