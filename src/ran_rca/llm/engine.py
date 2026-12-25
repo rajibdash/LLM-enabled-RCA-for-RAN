@@ -106,7 +106,7 @@ class LLMReasoningEngine(ReasoningEngine):
         """Create the rule-based candidates, then add the model's choice."""
         hypotheses = super().generate_hypotheses(group)
         checks = hypotheses[0].checks
-        codes = sorted(_CAUSES)
+        codes = list(_CAUSES)
         if self.ordered:
             if any(checks.get(name) for name in ORDERED_CHECKS):
                 return hypotheses  # The decision path has settled the cause.

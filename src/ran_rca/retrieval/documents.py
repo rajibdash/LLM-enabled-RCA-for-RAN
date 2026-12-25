@@ -178,4 +178,134 @@ def default_documents() -> list[KnowledgeDocument]:
             ),
             tags=["radio_link_failure"],
         ),
+        KnowledgeDocument(
+            doc_id="kb-coverage",
+            title="Weak coverage",
+            text=(
+                "The user receives the serving cell weakly. Check for coverage holes, "
+                "indoor loss, blocked paths, antenna tilt and direction, and low "
+                "transmit power."
+            ),
+            tags=["weak_coverage"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-load",
+            title="Overloaded cell",
+            text=(
+                "Nearly all resource blocks are in use, so each user gets fewer. "
+                "Consider load balancing, more carriers or more capacity."
+            ),
+            tags=["cell_load"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-pdcch",
+            title="Control channel shortage",
+            text=(
+                "Users can only be scheduled if there is room on the control channel. "
+                "Check the number of users and the control channel configuration."
+            ),
+            tags=["control_channel"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-uplink-interference",
+            title="High uplink interference",
+            text=(
+                "Possible sources are neighboring cells, lost synchronization, "
+                "atmospheric ducting, passive intermodulation and illegal "
+                "transmitters. Compare times, directions and neighboring sites."
+            ),
+            tags=["uplink_interference"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-sync",
+            title="Lost time synchronization",
+            text=(
+                "TDD cells must send and receive at the same time. A cell that has "
+                "lost its clock disturbs its neighbors. Check the GPS antenna and "
+                "the timing source."
+            ),
+            tags=["synchronization"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-handover-failure",
+            title="Failed handovers",
+            text=(
+                "Handovers can be triggered too late, too early or toward the wrong "
+                "cell. Check the handover settings, coverage overlap and neighbor "
+                "relations."
+            ),
+            tags=["handover_failure"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-neighbor-relation",
+            title="Missing neighbor relations",
+            text=(
+                "A phone cannot be handed over to a cell that is not defined as a "
+                "neighbor. Compare the cells that phones report with the neighbor list."
+            ),
+            tags=["neighbor_relation"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-link-adaptation",
+            title="Low modulation despite a good signal",
+            text=(
+                "Check channel quality reports, link adaptation settings, the "
+                "highest modulation allowed and the phone's capabilities."
+            ),
+            tags=["link_adaptation"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-carriers",
+            title="Missing carriers",
+            text=(
+                "Carrier aggregation or dual connectivity is not used as planned. "
+                "Check secondary cell coverage, thresholds, licenses and phone support."
+            ),
+            tags=["carrier_aggregation"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-branch",
+            title="Unequal antenna branches",
+            text=(
+                "A large difference between receive branches suggests a broken "
+                "branch, feeder or connector, or swapped cables."
+            ),
+            tags=["antenna_branch"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-sleeping-cell",
+            title="Traffic has almost stopped",
+            text=(
+                "A cell can look healthy without serving anyone. Check whether phones "
+                "can access it, then consider a restart. Rule out normal quiet hours."
+            ),
+            tags=["sleeping_cell"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-energy-saving",
+            title="Energy saving is active",
+            text=(
+                "Energy saving can switch off carriers or antenna branches. Check "
+                "whether it ends in time when traffic rises."
+            ),
+            tags=["energy_saving"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-plan",
+            title="Settings differ from the plan",
+            text=(
+                "A setting was changed or never applied. Check the change history, "
+                "and whether the plan or the network is right."
+            ),
+            tags=["network_plan"],
+        ),
+        KnowledgeDocument(
+            doc_id="kb-backhaul",
+            title="Backhaul congestion or packet loss",
+            text=(
+                "Data is delayed or lost between the site and the core network. Check "
+                "link capacity, traffic shaping and the quality of microwave links."
+            ),
+            tags=["backhaul"],
+        ),
     ]

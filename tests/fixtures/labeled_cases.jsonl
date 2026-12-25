@@ -11,3 +11,17 @@
 {"id": "made-up-r3", "label": "R3", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "mimo_rank": 1}]}
 {"id": "made-up-r4", "label": "R4", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "vswr": 2.3}]}
 {"id": "made-up-r5", "label": "R5", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "rlf_count": 6}]}
+{"id": "made-up-r6", "label": "R6", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "serving_ss_rsrp_dbm": -118}]}
+{"id": "made-up-r7", "label": "R7", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "prb_utilization_pct": 97}]}
+{"id": "made-up-r8", "label": "R8", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "pdcch_utilization_pct": 95}]}
+{"id": "made-up-r9", "label": "R9", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "ul_interference_dbm": -92}]}
+{"id": "made-up-r10", "label": "R10", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "sync_lost": true}]}
+{"id": "made-up-r11", "label": "R11", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "handover_failure_pct": 12}]}
+{"id": "made-up-r12", "label": "R12", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "missing_neighbor_count": 2}]}
+{"id": "made-up-r13", "label": "R13", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "serving_ss_sinr_db": 22, "dl_mcs": 5}]}
+{"id": "made-up-r14", "label": "R14", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "active_carriers": 1, "expected_carriers": 3}]}
+{"id": "made-up-r15", "label": "R15", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "branch_rssi_dbm": [-80, -81, -97, -80]}]}
+{"id": "made-up-r16", "label": "R16", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "service", "cell_traffic_gb": 0.1, "usual_cell_traffic_gb": 40}]}
+{"id": "made-up-r17", "label": "R17", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "configuration", "energy_saving_active": true}]}
+{"id": "made-up-r18", "label": "R18", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "configuration", "channel_bandwidth_mhz": 20, "planned_channel_bandwidth_mhz": 100}]}
+{"id": "made-up-r19", "label": "R19", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "transport", "backhaul_packet_loss_pct": 4}]}

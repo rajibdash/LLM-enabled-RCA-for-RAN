@@ -54,7 +54,7 @@ class PipelineConfig:
 
 def _numbers(cls: type, section: str, values: Any) -> Any:
     """Create ``cls`` from a mapping of non-negative numbers. Only limits in
-    dB may be negative."""
+    dB or dBm may be negative."""
     if not isinstance(values, dict):
         raise ValueError(f"'{section}' must contain name: value pairs")
     unknown = set(values) - {item.name for item in fields(cls)}
@@ -62,7 +62,7 @@ def _numbers(cls: type, section: str, values: Any) -> Any:
         raise ValueError(f"unknown setting in '{section}': {', '.join(sorted(map(str, unknown)))}")
     for name, value in values.items():
         number = isinstance(value, (int, float)) and not isinstance(value, bool)
-        if not number or not (value >= 0 or str(name).endswith("_db")):
+        if not number or not (value >= 0 or str(name).endswith(("_db", "_dbm"))):
             raise ValueError(f"'{section}.{name}' must be a number of 0 or more")
     return cls(**values)
 

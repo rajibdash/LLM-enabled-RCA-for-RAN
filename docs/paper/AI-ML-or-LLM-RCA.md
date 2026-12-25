@@ -533,6 +533,8 @@ LLM-enabled-RCA-for-RAN/
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
+│       │   ├── added_checks.py   # Checks that are not in the paper
+│       │   ├── values.py         # Reads numbers, ignoring bad ones
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
 │       │   ├── text_hints.py     # Mentions of causes in alarm and ticket text
@@ -564,7 +566,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R5
+    ├── test_added_checks.py      # Checks R1 to R19
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

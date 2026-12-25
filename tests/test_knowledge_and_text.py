@@ -41,7 +41,7 @@ def test_folder_is_split_into_searchable_passages(tmp_path):
 def test_search_prefers_rare_words_and_skips_misses():
     """Common words do not outweigh the word that matters."""
     knowledge = KnowledgeBase()
-    assert knowledge.search("the cell backhaul", top_k=1)[0].doc_id == "kb-transport"
+    assert knowledge.search("the cell backhaul", top_k=1)[0].doc_id == "kb-backhaul"
     assert knowledge.search("zebra") == []
 
 
@@ -96,7 +96,7 @@ def test_text_alone_suggests_but_never_verifies(text, code):
         "No sign of PCI collision",
         "Site is not overshooting",
         "Downlink throughput below 600 Mbps threshold",
-        "Handover failure",
+        "Handover settings exported",
         "Ping-pong was not seen",
         "PCI collision has been ruled out",
         "Backhaul is not congested",

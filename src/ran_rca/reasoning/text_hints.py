@@ -34,6 +34,13 @@ _PHRASES = {
     "rank_check": r"(?:low|poor) (?:mimo )?rank|rank[ -](?:1|one) only",
     "vswr_check": r"(?:high|excessive) vswr|vswr (?:alarm|too high|over threshold)",
     "rlf_check": r"radio link failures?|rlfs?",
+    "coverage_check": r"coverage holes?|(?:no|weak|poor|bad) coverage",
+    "uplink_noise_check": r"(?:uplink|external|high|strong) interference",
+    "sync_check": r"(?:gps|gnss|clock|sync(?:hroni[sz]ation)?)(?: \w+)? (?:lost|loss|failure|alarm)",
+    "handover_failure_check": r"handover failures?|failed handovers?",
+    "neighbor_list_check": r"missing neighbou?rs?",
+    "branch_check": r"antenna branch (?:failure|failed|fault)|branch imbalance",
+    "traffic_check": r"sleeping cell",
     "transport_check": rf"(?:backhaul|fronthaul|midhaul|transport|microwave){_GAP}"
     r"(?:congestion|congested|down|failure|failed|fault|degraded|degradation|outage|saturated|overloaded"
     r"|packet loss)",

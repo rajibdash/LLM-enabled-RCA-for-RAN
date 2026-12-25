@@ -17,6 +17,18 @@ thresholds:
   low_mimo_rank: 1.5             # average below this
   high_vswr: 1.5                 # any value above this
   frequent_rlf_count: 3          # radio link failures, this many or more
+  weak_rsrp_dbm: -110            # average below this
+  high_prb_utilization_pct: 90   # average above this
+  high_pdcch_utilization_pct: 90 # average above this
+  high_ul_interference_dbm: -105 # average above this, per resource block
+  high_handover_failure_pct: 5   # average above this
+  missing_neighbor_limit: 1      # this many or more
+  good_sinr_db: 15               # low modulation is a fault only from this SINR
+  low_mcs: 10                    # average modulation index below this
+  branch_imbalance_db: 6         # difference between antenna branches above this
+  low_traffic_pct: 10            # traffic below this share of the usual amount
+  high_backhaul_loss_pct: 1      # average above this
+  high_backhaul_utilization_pct: 90 # average above this
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:

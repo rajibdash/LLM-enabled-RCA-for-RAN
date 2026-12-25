@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
+from ran_rca.reasoning.added_checks import find_plan_differences
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
 from ran_rca.reasoning.decision_path import follow_decision_path
@@ -69,6 +70,9 @@ class ReasoningEngine:
             # Drop the checks after the first positive one, so that they
             # neither add candidates nor count as ambiguity in validation.
             checks = follow_decision_path(checks)
+        elif checks.get("backhaul_check"):
+            # M8 only hints at transport. A measured backhaul fault says more.
+            checks["transport_check"] = False
         # The paper's path uses measurements only, so text cannot add causes to it.
         hints = find_text_hints(group, self._phrases)
         hypotheses: list[RootCauseHypothesis] = []
@@ -82,6 +86,8 @@ class ReasoningEngine:
             supporting = [doc.title for doc in kb_hits]
             if check_name in hints:
                 supporting.append(hints[check_name])
+            if check_name == "plan_check":
+                supporting.extend(find_plan_differences(group) or [])
             hypotheses.append(
                 RootCauseHypothesis(
                     code=code,
