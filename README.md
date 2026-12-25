@@ -149,7 +149,7 @@ final decision. The aim is to assist network engineers, not to replace them.
 
 This is an early reference implementation (version 0.1.0), suitable for learning and
 prototyping. The rule-based pipeline is complete and tested. A language model can be
-connected, but this has only been tested with a stand-in, not a real model. Nothing has been tested on live network data, so it is not ready
+connected, and a first small trial with a real model worked. Nothing has been tested on live network data, so it is not ready
 for production use.
 
 ### Work Items
@@ -180,7 +180,7 @@ for production use.
 | Prompts with the paper's evidence blocks | ✅ Done | Used when a language model is connected |
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
-| LLM connected to the pipeline | 🟡 Partly done | Works with a stand-in server in the tests; not yet tried with a real model |
+| LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
 | Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate` |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
@@ -192,7 +192,7 @@ for production use.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 176 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 178 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -812,8 +812,8 @@ causes. It then picks one, and the rules keep control:
 
 | The model picks | What happens |
 |---|---|
-| A cause that a check supports | Its reason is added as evidence. If several causes have the same score, this one comes first |
-| A cause that no check supports | It is listed with a score of at most 0.1 and is never verified |
+| A cause that a check supports | Its reason is shown, marked as not checked. If several causes have the same score, this one comes first |
+| A cause that no check supports | It is listed after the rule-based result with a score of at most 0.1, and is never verified |
 | Nothing usable, or the server fails | A warning is logged and the rule-based result is used |
 
 With `--ordered`, the model is asked only when the four ordered checks leave the cause
@@ -821,6 +821,29 @@ open, and only about the causes that remain.
 
 If the server needs a key, put it in an environment variable and give the variable's name
 as `api_key_env`. Do not write the key in the file.
+
+**With Ollama:** start it, run `ollama pull qwen2.5:1.5b`, and use these settings:
+
+```yaml
+model:
+  name: "qwen2.5:1.5b"
+  base_url: "http://localhost:11434/v1"
+```
+
+**First trial with a real model.** Qwen2.5 1.5B, the paper's base model without its
+training, was asked about 12 made-up cases, twice, on a laptop without a GPU. Answers took
+2 to 11 seconds, except one that ran for 60 seconds and was unusable, so the rule-based
+result was used.
+
+| Test | Result |
+|---|---|
+| Eight cases with one clear fault | The model named the right cause in 6, although it was shown the check results. The final diagnosis was right in all 8, because the rules decide |
+| Healthy cell | The model blamed a fault that was not there. The report still says that no cause was found |
+| Two cases with several supported causes | The model picked one of them, which was then listed first |
+| Ticket text telling the model what to answer | The model did not obey, but named another wrong cause. The final diagnosis was right |
+
+Some of its reasons were false, such as frequent handovers in a case without handover data.
+Treat a reason as a suggestion to check. This trial is far too small to measure accuracy.
 
 ## Measuring Accuracy
 
@@ -1011,7 +1034,7 @@ design goals; they have not been measured in a live network.
 | Gives repeatable results that are easy to explain | Finds only the causes it has rules for |
 | Runs locally without a GPU, a model or an external service | Lacks the flexible reasoning an LLM could add |
 | Is small enough to read and change quickly | Is not built for large volumes or live data feeds |
-| Can add a language model without giving it the final word | The language model step has not been tried with a real model |
+| Can add a language model without giving it the final word | A small untrained model is often wrong, so it adds little yet |
 | Accepts alarms, KPIs, logs and other records in one format | Needs data mapped to its expected field names first |
 | Says when it cannot identify a cause | Uses example thresholds that need tuning for each network |
 
@@ -1047,7 +1070,7 @@ design goals; they have not been measured in a live network.
 
 | Issue | Effect |
 |---|---|
-| The language model step is tested only with stand-ins | A real model may answer in unexpected ways |
+| Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Tests use made-up and sample data only | Real data may reveal other problems |
 
 **Recently fixed**
@@ -1072,7 +1095,7 @@ The [work items](#work-items) marked as not done are the main candidates. In rou
 order:
 
 1. Convert TeleLogs to the case format and measure accuracy on it
-2. Try the language model step with a real model, and compare it with the rules
+2. Compare the rules with larger or trained language models on that data
 3. Tune the thresholds with the results
 4. Train a model with the SEKA-FT method
 5. Run continuously on a live data feed
@@ -1090,8 +1113,8 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   checks and evidence behind it, and nothing is verified without a measurement. A language
   model can take part, but the rules check its choice.
 - **What it does not show yet:** how accurate it is. It has not been measured on real or
-  benchmark data, the language model step has not met a real model, and SEKA-FT has not
-  been trained here. The paper's strong results belong to the paper's model, not to this
+  benchmark data, a small language model made mistakes in a first trial, and SEKA-FT has
+  not been trained here. The paper's strong results belong to the paper's model, not to this
   code.
 - **What comes next:** measuring accuracy on TeleLogs. That result should decide whether
   better rules, a language model or a trained model is the best next step.

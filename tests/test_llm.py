@@ -63,6 +63,19 @@ def test_model_cannot_verify_an_unsupported_cause():
     assert "No measurement confirms this cause" in last.contradicting_evidence
 
 
+def test_unsupported_choice_does_not_replace_no_cause_found():
+    """A real model blamed a healthy cell, so the rules' result stays first."""
+    result = _diagnose(_answer("M6"), [_record(ue_speed_kmh=10)])
+    assert [h.code for h in result.ranked_hypotheses] == ["M0", "M6"]
+
+
+def test_reason_is_not_listed_as_evidence():
+    """A model's reason can be false, so it is shown apart from evidence."""
+    top = _diagnose(_answer("M1", "made up")).top_hypothesis
+    assert top.model_reason == "made up"
+    assert not any("made up" in item for item in top.supporting_evidence)
+
+
 @pytest.mark.parametrize("reply", [LLMError("down"), "no idea", _answer("M99"), _answer("M0")])
 def test_rules_are_used_if_the_model_gives_no_usable_cause(reply):
     """A failing or undecided model leaves the rule-based result as it was."""
@@ -152,7 +165,7 @@ def test_command_uses_the_model(server, tmp_path, capsys):
     evidence.write_text(json.dumps(TWO_CAUSES))
     model.write_text(f"model:\n  base_url: http://127.0.0.1:{server.server_port}/v1\n")
     assert cli.main([str(evidence), "--llm-config", str(model)]) == 0
-    assert "Language model chose this cause: because" in capsys.readouterr().out
+    assert "Language model's reason (not checked): because" in capsys.readouterr().out
 
 
 def test_bundled_settings_are_valid():

@@ -107,7 +107,7 @@ class ReasoningEngine:
         """Name the passages in the user's own documents that fit a cause."""
         return [f"{doc.title} ({doc.source})" for doc in self.knowledge_base.search_files(description)]
 
-    def _unconfirmed(self, check_name: str, checks: dict[str, bool], note: str) -> RootCauseHypothesis:
+    def _unconfirmed(self, check_name: str, checks: dict[str, bool], note: str = "") -> RootCauseHypothesis:
         """Create a candidate that no measurement confirms. The low score and
         the contradiction keep it from ever being verified."""
         code, description, layer, _ = CHECK_TO_CAUSE[check_name]
@@ -116,7 +116,7 @@ class ReasoningEngine:
             description=description,
             layer=layer,
             score=0.1,
-            supporting_evidence=[note],
+            supporting_evidence=[note] if note else [],
             contradicting_evidence=["No measurement confirms this cause"],
             checks=dict(checks),
             references=self._references(description),

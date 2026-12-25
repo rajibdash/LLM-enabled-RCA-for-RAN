@@ -128,6 +128,9 @@ class RootCauseHypothesis:
     references: list[str] = field(default_factory=list)
     #: True if a language model chose this cause. Only breaks ties in ranking.
     preferred: bool = False
+    #: The language model's reason. Kept apart from the evidence, because
+    #: nothing checks whether it is true.
+    model_reason: str = ""
 
     def explain(self) -> str:
         """Produce a short, explainable-output style summary."""
@@ -139,6 +142,8 @@ class RootCauseHypothesis:
             lines.append("Supporting evidence: " + "; ".join(self.supporting_evidence))
         if self.references:
             lines.append("Related documents: " + "; ".join(self.references))
+        if self.model_reason:
+            lines.append(f"Language model's reason (not checked): {self.model_reason}")
         if self.contradicting_evidence:
             lines.append(
                 "Contradicting evidence: " + "; ".join(self.contradicting_evidence)
@@ -203,6 +208,7 @@ class RCAResult:
                     "supporting_evidence": hyp.supporting_evidence,
                     "contradicting_evidence": hyp.contradicting_evidence,
                     "references": hyp.references,
+                    "model_reason": hyp.model_reason,
                 }
                 for hyp in self.ranked_hypotheses
             ],

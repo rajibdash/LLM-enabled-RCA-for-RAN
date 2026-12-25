@@ -120,12 +120,14 @@ class LLMReasoningEngine(ReasoningEngine):
         if code == "M0":
             return hypotheses
 
-        note = f"Language model chose this cause: {reason or 'no reason given'}"
         for hypothesis in hypotheses:
             if hypothesis.code == code:
-                hypothesis.supporting_evidence.append(note)
-                hypothesis.preferred = True
-                return hypotheses
-        choice = self._unconfirmed(_CAUSES[code][0], checks, note)
-        choice.preferred = True
-        return [h for h in hypotheses if h.code != "M0"] + [choice]
+                break
+        else:
+            # Listed after the rule-based result, including "no cause found".
+            hypothesis = self._unconfirmed(_CAUSES[code][0], checks)
+            hypotheses.append(hypothesis)
+        hypothesis.model_reason = reason or "none given"
+        # Without a positive check the choice must not move the cause up.
+        hypothesis.preferred = checks.get(_CAUSES[code][0], False)
+        return hypotheses
