@@ -22,6 +22,7 @@ from ran_rca.correlation.correlator import (
 )
 from ran_rca.correlation.topology import collect_facts, find_connections
 from ran_rca.ingestion.normalizer import normalize_records
+from ran_rca.reasoning.changes import find_changes
 from ran_rca.reasoning.checks import describe_symptom
 from ran_rca.reasoning.engine import ReasoningEngine
 from ran_rca.validation.validator import ScoringSettings, verify_hypotheses
@@ -45,6 +46,7 @@ def diagnose(
         entities=sorted({str(e.entity_id) for e in group.evidences}),
         window_start=group.window_start,
         window_end=group.window_end,
+        changes=find_changes(group, engine.thresholds),
     )
 
 

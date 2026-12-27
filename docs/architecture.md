@@ -110,6 +110,9 @@ The `ReasoningEngine`:
 4. Ranks hypotheses by score, then a language model's choice if there is one, then
    supporting-evidence count (`rank`).
 
+`find_changes` in `changes.py` separately lists sudden changes of a cell's signal quality. They
+are shown in the report but create no hypothesis and change no score.
+
 ### `src/ran_rca/llm`
 
 Optional. `LLMReasoningEngine` extends the `ReasoningEngine`: the rules create the
@@ -151,7 +154,7 @@ and macro-F1 to labeled cases, counts false alarms on healthy ones, and is used 
 ### Live feeds
 
 `LiveMonitor` in `api/live.py` keeps the latest time window and the settings in force for
-each entity, and returns a result only when the causes change. `follow` reads lines in a
+each entity, and returns a result only when the causes change or a new sudden change is seen. `follow` reads lines in a
 separate thread and decides when to run it. The command uses both with `--follow`.
 
 ### Incidents and settings

@@ -161,6 +161,23 @@ class RootCauseHypothesis:
 
 
 @dataclass
+class SuddenChange:
+    """A value that jumped from one level to another within an incident."""
+
+    entity_id: str
+    attribute: str
+    timestamp: datetime
+    before: float
+    after: float
+
+    def describe(self) -> str:
+        """Return the change as readable text."""
+        verb = "rose" if self.after > self.before else "fell"
+        levels = f"from {self.before:.4g} to {self.after:.4g}"
+        return f"{self.attribute} of {self.entity_id} {verb} {levels} at {self.timestamp.isoformat()}"
+
+
+@dataclass
 class RCAResult:
     """Final, ranked output of the RCA pipeline for a given incident."""
 
@@ -174,6 +191,8 @@ class RCAResult:
     related_incidents: list[str] = field(default_factory=list)
     #: Why each of them is related, such as "same site".
     related_reasons: dict[str, str] = field(default_factory=dict)
+    #: Sudden changes. They show that something happened, not why.
+    changes: list[SuddenChange] = field(default_factory=list)
 
     @property
     def top_hypothesis(self) -> RootCauseHypothesis | None:
@@ -195,6 +214,7 @@ class RCAResult:
             reasons = self.related_reasons
             names = [f"{name} ({reasons.get(name, 'connected')})" for name in self.related_incidents]
             lines.append(f"Related incidents: {', '.join(names)}")
+        lines += [f"Sudden change: {change.describe()}" for change in self.changes]
         # Every candidate comes from the same checks, so they are listed once.
         checks = self.ranked_hypotheses[0].checks
         for title, wanted in (("Checks that fired", True), ("Checks that did not fire", False)):
@@ -216,6 +236,16 @@ class RCAResult:
             "symptom": self.symptom,
             "related_incidents": self.related_incidents,
             "related_reasons": self.related_reasons,
+            "changes": [
+                {
+                    "entity_id": change.entity_id,
+                    "attribute": change.attribute,
+                    "timestamp": change.timestamp.isoformat(),
+                    "before": change.before,
+                    "after": change.after,
+                }
+                for change in self.changes
+            ],
             "hypotheses": [
                 {
                     "code": hyp.code,

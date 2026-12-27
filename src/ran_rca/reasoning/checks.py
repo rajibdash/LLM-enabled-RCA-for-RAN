@@ -144,6 +144,14 @@ class DiagnosticThresholds:
     ignores_load_correlation: float = 0.3
     #: First uplink symbols stronger than the last by more than this.
     symbol_slope_db: float = 6.0
+    #: Records compared on each side of a sudden change.
+    change_samples: int = 5
+    #: Smallest sudden change of signal strength, SINR or interference.
+    sudden_change_db: float = 6.0
+    #: Smallest sudden change of the block error rate.
+    sudden_change_pct: float = 20.0
+    #: A change must be this many times larger than the usual scatter.
+    change_noise_factor: float = 3.0
 
 
 def _as_pci(value: Any) -> int | None:

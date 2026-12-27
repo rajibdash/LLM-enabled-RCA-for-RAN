@@ -39,6 +39,8 @@ APPS = ("File", "Twitch", "YouTube")
 WINDOW = 128
 #: Fewer records of a sample, one second, are too short to judge.
 MIN_RECORDS = 10
+#: A sudden change this close to the start or end of a fault marks the fault.
+EDGE = 5
 
 
 def scenarios() -> dict[str, str]:
@@ -93,7 +95,8 @@ def diagnose(root: Path, name: str, condition: str) -> list[tuple[str, tuple[str
         if condition == "Jammer":
             label += " on" if any(jammed[part]) else " off"
         result = run_pipeline(records[part])
-        found.append((label, tuple(sorted(item.code for item in result.ranked_hypotheses))))
+        codes = sorted(item.code for item in result.ranked_hypotheses)
+        found.append((label, (*codes, *(["sudden change"] if result.changes else []))))
     return found
 
 
@@ -118,6 +121,14 @@ def diagnose_synthetic(root: Path, name: str) -> list[tuple[str, tuple[str, ...]
                 for number in range(len(values["RSRP"]))
             ]
             start, end = fault["anomaly_duration"]["start"], fault["anomaly_duration"]["end"] + 1
+            whole = run_pipeline(records).changes
+            places = [round(change.timestamp.timestamp() * sample["sampling_rate"]) for change in whole]
+            at_edge = any(min(abs(place - start), abs(place - end)) <= EDGE for place in places)
+            zone = name.split("/")[2]
+            found.append((
+                f"{fault['type']}, whole, {zone}",
+                (*(["sudden change"] if whole else []), *(["at the fault's edge"] if at_edge else [])),
+            ))
             parts = {"during": records[start:end], "rest": records[:start] + records[end:]}
             if min(map(len, parts.values())) < MIN_RECORDS:
                 continue

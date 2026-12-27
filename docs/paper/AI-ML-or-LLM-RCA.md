@@ -541,6 +541,7 @@ LLM-enabled-RCA-for-RAN/
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── added_checks.py   # Checks that are not in the paper
+│       │   ├── changes.py        # Sudden changes compared with earlier values
 │       │   ├── values.py         # Reads numbers, ignoring bad ones
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
@@ -576,6 +577,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
     ├── test_added_checks.py      # Checks R1 to R50
     ├── test_topology.py          # Links between connected cells
+    ├── test_changes.py           # Sudden changes
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

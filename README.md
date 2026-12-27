@@ -44,6 +44,7 @@ Communications Magazine).
     - [More About the Checks](#more-about-the-checks)
   - [Causes of Throughput Drop](#causes-of-throughput-drop)
   - [Understanding the Output](#understanding-the-output)
+    - [Sudden Changes](#sudden-changes)
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
   - [Measuring Accuracy](#measuring-accuracy)
@@ -86,7 +87,7 @@ idea.
 | 25 Dec 2026 | Several layers per record, optional language model, document search and accuracy measurement |
 | 25 Dec 2026 | Live feeds, a list of 61 causes of throughput drop, and 45 more checks (R1 to R45) |
 | 27 Dec 2026 | Connections between cells worked out from ordinary records, five more checks (R46 to R50), and a test of small language models on free-text tickets |
-| 27 Dec 2026 | Import of CSV and 3GPP files, a [first run on real measurements](#first-run-on-real-measurements) and on [artificial faults](#artificial-faults), and a better congestion check |
+| 27 Dec 2026 | Import of CSV and 3GPP files, a [first run on real measurements](#first-run-on-real-measurements) and on [artificial faults](#artificial-faults), a better congestion check, and detection of [sudden changes](#sudden-changes) |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -176,7 +177,7 @@ Last updated: 27 December 2026.
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 25 done, 2 partly done, 7 not done.
+**Overview:** 26 done, 2 partly done, 7 not done.
 
 **Pipeline**
 
@@ -187,6 +188,7 @@ not mean proven on a real network.
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
 | Added checks R1 to R50 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
 | [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 60 listed causes have a check, but some need data that is rarely collected |
+| Detection of [sudden changes](#sudden-changes) | ✅ Done | Compares a cell with its own earlier values. Reports that something happened, not why |
 | Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb. The [testbed data](#first-run-on-real-measurements) is too narrow to tune them |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
@@ -220,7 +222,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 374 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 390 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -638,7 +640,7 @@ tail -F live-records.jsonl | rca-pipeline - --follow
 
 - Each entity is diagnosed on its latest 15 minutes of records, plus its settings such as
   antenna tilt. Change this with `time_window_minutes` in the settings file.
-- A report appears only when the causes change. When a fault is gone, one report with `M0`
+- A report appears only when the causes change or a new [sudden change](#sudden-changes) is seen. When a fault is gone, one report with `M0`
   says so.
 - New records are diagnosed after one second without input, and at least every five seconds
   while records keep arriving.
@@ -1177,6 +1179,35 @@ M2 is not verified because handovers belong to the RRC layer, and the only recor
 is labeled as MAC. If the record also holds RRC data, as here, label it
 `"layer": ["mac", "rrc"]`.
 
+### Sudden Changes
+
+The checks compare averages with fixed limits. A signal that drops from -85 to -100 dBm is
+still within the limits, but something has happened. The report therefore also lists sudden
+changes, with the time:
+
+```text
+Sudden change: serving_ss_rsrp_dbm of cell-1 fell from -85 to -100 at 2026-01-01T00:00:08+00:00
+```
+
+**A sudden change is not a cause.** It does not affect any score. Use the time to look for
+what happened then, such as an alarm, work on site or a changed setting.
+
+| Watched value | Smallest change |
+|---|---|
+| `serving_ss_rsrp_dbm`, `serving_ss_sinr_db`, `ul_sinr_db`, `ul_interference_dbm` | 6 dB |
+| `dl_bler_pct`, leaving out nearly idle records | 20 percentage points |
+
+- The 5 records before the change are compared with the 5 after it, so an incident needs at
+  least 10 records with the value.
+- The change must stand out from the usual scatter. Single outliers and gradual changes are not
+  reported.
+- Only the largest change of each value is listed, also if it is an improvement.
+- Values of different serving cells (`serving_pci`) are not compared, so a handover is no change.
+- Load and throughput are not watched, because they jump whenever a user starts a download.
+
+The limits can be changed in the [settings file](configs/pipeline.yaml). See
+[how well this works](#artificial-faults) on testbed data.
+
 ### Common Questions
 
 | What you see | What it means |
@@ -1287,9 +1318,9 @@ healthy cases for which it named a cause.
 ### First Run on Real Measurements
 
 [TelecomTS](https://huggingface.co/datasets/AliMaatouk/TelecomTS) is an open dataset recorded
-on a 5G testbed. Its raw measurements were split into periods of 12.8 seconds. Only three of its
-columns match this project's fields: signal strength, block errors and resource block use. Of the
-58 checks, only R2, R6 and R7 could therefore be tested.
+on a 5G testbed. Its raw measurements were split into periods of 12.8 seconds. Only four of its
+columns match this project's fields: signal strength, uplink signal quality, block errors and
+resource block use. Of the 58 checks, only R2, R6 and R7 could therefore be tested.
 
 | Condition | Periods | No cause found | R2 block errors | R6 weak signal | R7 overloaded |
 |---|---|---|---|---|---|
@@ -1354,11 +1385,44 @@ as edited part / unchanged rest:
   samples, and in just as many unchanged parts. The other faults need data that is not included,
   such as the number of handovers or the user's speed.
 - **The reason is the method.** The faults are changes compared with a moment before, such as 30%
-  more load. This project compares averages with fixed limits and does not notice such changes.
+  more load. The checks compare averages with fixed limits and do not notice such changes.
 
 No check was adjusted to these faults, because that would teach it how the samples were made and
-not how real faults look. To repeat this run, add `--synthetic` to the command above. It downloads
-about 45 MB.
+not how real faults look.
+
+**Sudden changes** were added after this result and do better, but only for faults that change
+the signal abruptly. The settings were chosen with zone A only. This table shows zones B and C.
+A fault counts as found if a change was reported within half a second of its start or end:
+
+| Artificial fault | Samples | Found |
+|---|---|---|
+| Antenna failure | 70 | 56 (80%) |
+| Interference from other cells, severe | 49 | 31 (63%) |
+| Faulty RF filters | 66 | 17 (26%) |
+| Interference from other cells, mild | 105 | 5 (5%) |
+| Too frequent handovers | 51 | 3 (6%) |
+| Congestion, gradual or sudden | 98 | 4 (4%) |
+| Buffer overflow | 117 | 1 (1%) |
+| Doppler shift, resource allocation bugs | 89 | 0 |
+
+In the real recordings, some change was reported in these shares of the 12.8-second periods:
+
+| Condition | Periods with a sudden change |
+|---|---|
+| Normal, zone A | 85 of 2343 (4%) |
+| Normal, zones B and C | 389 of 4686 (8%) |
+| Congested | 33 of 702 (5%) |
+| Jammer on | 22 of 223 (10%) |
+| Moving user | 219 of 234 (94%) |
+
+- **Normal periods are not free of changes.** The signal can really jump there, but no fault is
+  behind it. A moving user has such jumps nearly all the time, so they mean little there.
+- **Jamming still goes unnoticed.** Changes are hardly more frequent than in normal periods.
+- One fix to the method was made after zones B and C had been looked at once. It was prompted by
+  made-up test cases, and the settings stayed the same.
+- The values were measured ten times a second. How this works with 15-minute counters is unknown.
+
+To repeat this run, add `--synthetic` to the command above. It downloads about 45 MB.
 
 ## Extending the Pipeline
 
@@ -1558,8 +1622,8 @@ design goals; they have not been measured in a live network.
   wrong time in the future makes later correct records look old, so they are ignored.
 - Connections between cells are worked out from sites, links and neighbor lists in the data.
   Without these, related incidents are not linked.
-- Most checks compare averages with fixed limits. A sudden change that stays within the limits is
-  [not noticed](#artificial-faults).
+- Most checks compare averages with fixed limits. [Sudden changes](#sudden-changes) are reported
+  as well, but without a cause, and gradual changes within the limits are not noticed.
 - Some checks, such as R48 to R50, need detailed measurements that many networks do not
   collect.
 - Its accuracy has not been measured on real or benchmark data. In a
@@ -1579,6 +1643,7 @@ design goals; they have not been measured in a live network.
 
 | Issue | Fix |
 |---|---|
+| Sudden changes within the limits were not noticed | [Reported](#sudden-changes) with their time |
 | Congestion was judged by resource block use alone | The number of users and their speed count too |
 | Block errors of an almost idle cell counted as a fault | Ignored below 1% resource block use |
 | Vendor files had to be converted by hand | CSV and 3GPP XML files are read with a mapping file |
@@ -1605,7 +1670,7 @@ design goals; they have not been measured in a live network.
 The [next steps](#work-items) come first. After those:
 
 1. Test the improved congestion check on real cells with user counts
-2. Notice sudden changes by comparing a cell with its own earlier values
+2. Notice gradual changes, and link sudden ones to alarms or changed settings at the same time
 3. Understand free text in tickets, with a more capable language model
 4. Compare interference between sites, for example to confirm ducting
 5. Learn from operator feedback, and test hypotheses with simulators or network tools
@@ -1621,7 +1686,7 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   checks and evidence behind it, and nothing is verified without a measurement. A language
   model can take part, but the rules check its choice.
 - **What it does not show yet:** how accurate it is. It has not been measured on real or
-  benchmark data, runs on testbed data missed congestion, jamming and artificial faults, small language models made many mistakes in first trials, and SEKA-FT has
+  benchmark data, the checks missed congestion, jamming and artificial faults in testbed data, small language models made many mistakes in first trials, and SEKA-FT has
   not been trained here. The paper's strong results belong to the paper's model, not to this
   code.
 - **What comes next:** measuring accuracy on real incidents and on TeleLogs. That result should decide whether
@@ -1677,6 +1742,7 @@ LLM-enabled-RCA-for-RAN/
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── added_checks.py   # Checks that are not in the paper
+│       │   ├── changes.py        # Sudden changes compared with earlier values
 │       │   ├── values.py         # Reads numbers, ignoring bad ones
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
@@ -1712,6 +1778,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
     ├── test_added_checks.py      # Checks R1 to R50
     ├── test_topology.py          # Links between connected cells
+    ├── test_changes.py           # Sudden changes
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

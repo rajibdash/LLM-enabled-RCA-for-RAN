@@ -71,6 +71,10 @@ thresholds:
   follows_load_correlation: 0.7      # interference follows the load from this correlation
   ignores_load_correlation: 0.3      # interference is independent of the load below this correlation
   symbol_slope_db: 6                 # first uplink symbols stronger than the last by more than this
+  change_samples: 5                  # records compared on each side of a sudden change
+  sudden_change_db: 6                # smallest sudden change of signal, SINR or interference
+  sudden_change_pct: 20              # smallest sudden change of the block error rate
+  change_noise_factor: 3             # a change must exceed the usual scatter this many times
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:

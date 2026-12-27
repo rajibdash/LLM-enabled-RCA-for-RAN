@@ -53,6 +53,8 @@ class LiveMonitor:
         self._facts: dict[str, EntityFacts] = {}
         #: Causes last reported for each entity, with their verified flag.
         self._causes: dict[str, set[tuple[str, bool]]] = {}
+        #: Sudden changes in the last diagnosis: the value and its direction.
+        self._jumps: dict[str, set[tuple[str, bool]]] = {}
         self._changed: dict[str, None] = {}  # A dict keeps the order of arrival.
 
     def add(self, record: dict[str, Any]) -> None:
@@ -70,7 +72,8 @@ class LiveMonitor:
 
     def update(self) -> list[RCAResult]:
         """Diagnose the entities with new records and return those whose
-        causes changed. A cause that has gone is reported once as ``M0``."""
+        causes changed or that show a new sudden change. A cause that has gone
+        is reported once as ``M0``."""
         reports = []
         changed, self._changed = list(self._changed), {}
         for entity in changed:
@@ -81,9 +84,11 @@ class LiveMonitor:
             self._facts[entity] = collect_facts(group)
             result = diagnose(group, f"{self.incident_id}/{entity}", self.engine, self.scoring)
             causes = {(h.code, h.verified) for h in result.ranked_hypotheses if h.code != "M0"}
-            if causes != self._causes.get(entity, set()):
+            # Not the time, which can shift slightly as records arrive.
+            jumps = {(c.attribute, c.after > c.before) for c in result.changes}
+            if causes != self._causes.get(entity, set()) or jumps - self._jumps.get(entity, set()):
                 reports.append((entity, result))
-            self._causes[entity] = causes
+            self._causes[entity], self._jumps[entity] = causes, jumps
         # Look for related entities once all of them are up to date.
         for entity, result in reports:
             result.related_reasons = self._related(entity)

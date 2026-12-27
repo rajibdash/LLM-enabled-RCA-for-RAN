@@ -2,7 +2,6 @@
 # Reads the raw measurements (metrics.csv) of the TelecomTS dataset:
 # https://huggingface.co/datasets/AliMaatouk/TelecomTS
 # Only columns with the same meaning as one of this project's fields are used.
-# UL_SNR, for example, is not: it describes the uplink, without interference.
 
 entity_id: telecomts
 layer: [physical, mac]
@@ -11,3 +10,4 @@ fields:
   serving_ss_rsrp_dbm: RSRP
   dl_bler_pct: {column: DL_BLER, scale: 100}
   prb_utilization_pct: PRB_Utilization_DL
+  ul_sinr_db: UL_SNR
