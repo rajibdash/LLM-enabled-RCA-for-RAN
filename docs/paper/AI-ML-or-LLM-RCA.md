@@ -526,6 +526,9 @@ LLM-enabled-RCA-for-RAN/
 ├── scripts/
 │   ├── run_pipeline.sh           # Run the pipeline from the command line
 │   ├── convert_telelogs.py       # Turn TeleLogs questions into labeled cases
+│   ├── simulate_cases.py         # Write simulated drive tests
+│   ├── train_model.py            # Train and test SEKA-FT or a baseline
+│   ├── evaluate_ucc5g.py         # Run the checks on a commercial 5G network's data
 │   ├── evaluate_text_search.py   # Measure how well free-text tickets are understood
 │   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
@@ -561,7 +564,12 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── text_examples.py  # Example sentences for each cause
 │       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
-│       ├── training/             # Training examples in the paper's format
+│       ├── training/             # Training a model as in the paper
+│       │   ├── examples.py       # Training examples in the paper's format
+│       │   ├── variants.py       # Inputs and answers of the four training variants
+│       │   ├── finetune.py       # LoRA training and answering
+│       │   ├── lstm.py           # Baseline without a language model
+│       │   └── simulate.py       # Simulated drive tests with known causes
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       │   ├── metrics.py        # The measures
 │       │   ├── telelogs.py       # Converts TeleLogs questions
@@ -582,6 +590,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_multi_layer.py       # Records that cover several network layers
     ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
     ├── test_training_and_evaluation.py  # Training examples and metrics
+    ├── test_training.py          # Simulated cases, training variants and training
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models

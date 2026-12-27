@@ -150,8 +150,11 @@ prints a ranked, explainable diagnosis.
 ### `src/ran_rca/training`
 
 `build_training_example` turns an evidence group and its correct label into the
-paper's input/target format (Fig. 3), and `write_jsonl` saves a set of them. It
-prepares data only; no model is trained here.
+paper's input/target format (Fig. 3), and `write_jsonl` saves a set of them.
+`variants.py` builds the inputs and answers of the paper's four training variants from labeled
+cases, `finetune.py` trains a model on them with LoRA, and `lstm.py` is the baseline without a
+language model. `simulate.py` creates cases to try this without TeleLogs. PyTorch is only needed for
+`finetune.py` and `lstm.py`, and no other part of the package imports them.
 
 ### `src/ran_rca/evaluation`
 

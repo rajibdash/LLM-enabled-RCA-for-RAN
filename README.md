@@ -54,6 +54,8 @@ Communications Magazine).
     - [TeleLogs Benchmark](#telelogs-benchmark)
     - [First Run on Real Measurements](#first-run-on-real-measurements)
     - [Artificial Faults](#artificial-faults)
+    - [Commercial 5G Network](#commercial-5g-network)
+  - [Training a Model](#training-a-model)
   - [Extending the Pipeline](#extending-the-pipeline)
   - [Docker](#docker)
   - [Building the Package](#building-the-package)
@@ -93,6 +95,7 @@ idea.
 | 27 Dec 2026 | Connections between cells worked out from ordinary records, five more checks (R46 to R50), and a test of small language models on free-text tickets |
 | 27 Dec 2026 | Import of CSV and 3GPP files, a [first run on real measurements](#first-run-on-real-measurements) and on [artificial faults](#artificial-faults), a better congestion check, and detection of [sudden changes](#sudden-changes) |
 | 27 Dec 2026 | [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP with three more checks (R51 to R53), short faults in long recordings, and warnings about likely mistakes in the data |
+| 27 Dec 2026 | Optional [search of tickets by meaning](#searching-text-by-meaning), a comparison with [a commercial 5G network](#commercial-5g-network), and [code to train a model](#training-a-model) as in the paper |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -171,18 +174,20 @@ This is an early reference implementation (version 0.1.0), suitable for learning
 prototyping. The rule-based pipeline is complete and tested. A language model can be
 connected, and a first small trial with a real model worked. A
 [first run on real measurements](#first-run-on-real-measurements) from a 5G testbed showed clear
-weaknesses: congestion and jamming were not recognized. **It is not ready for production use.**
+weaknesses: congestion and jamming were not recognized. In a
+[commercial 5G network](#commercial-5g-network), most checks fired about as often in fast minutes as in
+slow ones. **It is not ready for production use.**
 
 ### Work Items
 
 Last updated: 27 December 2026.
 
-✅ Done · 🟡 Partly done · ❌ Not done
+✅ Done · 🟡 Partly done · ❌ Not done · ➖ Not planned
 
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 28 done, 3 partly done, 6 not done.
+**Overview:** 28 done, 6 partly done, 2 not done, 1 not planned.
 
 **Pipeline**
 
@@ -196,7 +201,7 @@ not mean proven on a real network.
 | Detection of [sudden changes](#sudden-changes) | ✅ Done | Compares a cell with its own earlier values. Reports that something happened, not why |
 | [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP | ✅ Done | All 41 common O-RAN radio unit alarms and 205 3GPP probable causes. Vendor-specific alarms are not included |
 | Warnings about likely mistakes in the data | ✅ Done | Unknown field names and [values with a suspicious unit](#imperfect-data) |
-| Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb. The [testbed data](#first-run-on-real-measurements) is too narrow to tune them |
+| Limits tuned to a real network | 🟡 Partly done | Four limits were compared with [a commercial 5G network](#commercial-5g-network). That data gave no reliable reason to change them. The others need an operator's counters |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
@@ -217,19 +222,19 @@ not mean proven on a real network.
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
 | Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 63 made-up cases |
-| Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. `rca-evaluate` can already count false alarms |
-| Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
-| SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
+| Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. A search in December 2026 found no public dataset of this kind |
+| Larger language model | ❌ Not done | Only small models were tried, because larger ones need better hardware |
+| SEKA-FT model training | 🟡 Partly done | The [training code](#training-a-model) runs, but a small trial on simulated cases gave no useful model. The paper's model needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | 🟡 Partly done | The [converter](#telelogs-benchmark) is written, but nothing has been measured. [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details |
 | Evaluation on TelecomTS | ✅ Done | The checks ran on its [real measurements](#first-run-on-real-measurements) and [artificial faults](#artificial-faults), with poor results. Its questions for language models were not used |
-| Baselines from the paper | ❌ Not done | Need the same data and models |
-| Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
+| Baselines from the paper | 🟡 Partly done | [Code](#training-a-model) for all of them. The paper's comparison needs the same data and models |
+| Agents, tool use and RLVR | ➖ Not planned | Not part of SEKA-FT. An agent needs tools to call, such as a network simulator, and here all checks run at once anyway |
 
 **Project**
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 575 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
+| Automated tests | ✅ Done | 594 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -244,7 +249,7 @@ not mean proven on a real network.
 | 2 | Tune the limits and remove checks that mislead | The results of step 1 |
 | 3 | Measure the checks on TeleLogs with the [converter](#telelogs-benchmark) | Access to the dataset |
 | 4 | Compare the rules with larger language models | The data of steps 1 and 3 |
-| 5 | Train a model with SEKA-FT and compare the baselines | TeleLogs and a GPU |
+| 5 | Train the paper's model with the [training code](#training-a-model) and compare the baselines | TeleLogs and a GPU |
 
 ## The Research Paper
 
@@ -493,7 +498,7 @@ reasoning is structured matters for reliable LLM-based RCA in future networks.
 
 ## From the Paper to the Code
 
-This repository applies the paper's ideas as ordinary code, without training a model:
+This repository applies the paper's ideas mainly as ordinary code. Training a model is optional:
 
 | Paper idea | Counterpart here |
 |---|---|
@@ -518,11 +523,12 @@ model. This table goes through the paper item by item:
 | Training example format | Included | [`examples.py`](src/ran_rca/training/examples.py) |
 | Accuracy, macro-F1, consistency and significance tests | Included | [`metrics.py`](src/ran_rca/evaluation/metrics.py) |
 | Prompting a language model | Included, optional | [`llm`](src/ran_rca/llm/); a general connection, not the paper's trained model |
-| Training settings | Recorded only | [`default.yaml`](configs/llm/default.yaml) |
+| Training settings | Included | Defaults of [`finetune.py`](src/ran_rca/training/finetune.py); the paper leaves some open |
 | Downtilt refinement (M3) | Simplified | Uses tilt, height and distance; the paper gives no limits, so the rule is this project's own |
 | Knowledge grounding | Simplified | Small built-in knowledge base and keyword search over your own files |
 | M8 | Own definition | The paper counts an eighth candidate but does not describe it; here it means a transport bottleneck. The TeleLogs paper lists overlapping coverage from other sites as its remaining cause, which is R25 here |
-| Fine-tuned model, baselines and reported scores | Not included | Need the datasets, model training and a GPU |
+| Fine-tuning and baselines | Code included | [Training a Model](#training-a-model); tried at small scale only |
+| The fine-tuned model and reported scores | Not included | Need the datasets and a GPU |
 | Agents, tool use, RLVR and image input | Not included | Reviewed in the paper, but not part of SEKA-FT |
 
 Confidence scores and the validation stage are this project's own additions.
@@ -1640,6 +1646,86 @@ In the real recordings, some change was reported in these shares of the 12.8-sec
 
 To repeat this run, add `--synthetic` to the command above. It downloads about 45 MB.
 
+### Commercial 5G Network
+
+A public [dataset of University College Cork](https://github.com/uccmisl/5Gdataset) was recorded with
+a phone in the 5G network of an Irish operator, in 2019 and 2020. It has no fault labels, so accuracy cannot
+be measured. Instead, slow and fast minutes of file downloads are compared, because a download
+takes all the speed it can get. A useful check should fire more often in slow minutes. The 20 recordings
+are split in two halves, to see whether a difference is stable:
+
+| Check | First half: slow / fast minutes | Second half: slow / fast minutes |
+|---|---|---|
+| M4 high speed | 41% / 21% | 21% / 17% |
+| M2 frequent handovers | 12% / 10% | 7% / 7% |
+| R1 low SINR | 10% / 22% | 12% / 5% |
+| No cause found (M0) | 50% / 58% | 68% / 77% |
+
+- **Only M4 points the same way in both halves**, and in the second one only slightly.
+- **Many causes are named in fast minutes too**, so a cause in the report does not mean that it lowered
+  the speed there.
+- No minute was below the limit for weak signal (R6), so that limit remains untested.
+- Other limits for SINR, signal strength, channel quality and speed were tried as well. None separated slow
+  from fast minutes in both halves, so **no limit was changed**. Load was not recorded and probably explains
+  much of the difference.
+- The signal values may belong to the 4G anchor cell in part, which the dataset does not say.
+
+To repeat this, run `python scripts/evaluate_ucc5g.py ucc-data --download`. It downloads 2 MB.
+
+## Training a Model
+
+The code for the paper's training and its baselines is included. It has the paper's settings as
+defaults: Qwen2.5-1.5B-Instruct, LoRA on the last four blocks, 12 epochs, learning rate 1e-5 and
+batch size 2. The LoRA rank, its scale, the clipping value and the size of the LSTM are not stated in the
+paper and are this project's choice.
+
+```bash
+pip install -e ".[train]"
+python scripts/train_model.py seka train.jsonl test.jsonl --output results/seka
+```
+
+| Method | What it is |
+|---|---|
+| `seka` | Structured input, and answers with checks and explanation |
+| `structured` | Structured input, answers with the cause only |
+| `explanation` | Raw table as input, answers with checks and explanation |
+| `vanilla` | Raw table as input, answers with the cause only |
+| `prompt` | The untrained model |
+| `lstm` | A small network without language |
+
+The files are case files as for `rca-evaluate`. With access to TeleLogs, create them with the
+[converter](#telelogs-benchmark). A GPU is needed for the paper's model. The paper averages ten runs, so
+repeat with `--seed 0` to `--seed 9`.
+
+**Try it without TeleLogs.** This writes simulated drive tests in which exactly one rule is broken:
+
+```bash
+python scripts/simulate_cases.py train.jsonl 120 --seed 1
+python scripts/simulate_cases.py test.jsonl 40 --seed 2
+```
+
+**First trial.** In December 2026, the code was tried on a laptop without a GPU, with 120 simulated cases for
+training and 40 others for testing. The model was SmolLM2-135M-Instruct, less than a tenth the size of the paper's. It was
+trained once for 4 epochs, with a learning rate of 5e-4:
+
+| Method | Accuracy | Macro-F1 |
+|---|---|---|
+| Untrained model (`prompt`) | 0.000 | 0.000 |
+| SEKA-FT (`seka`) | 0.125 | 0.028 |
+| LSTM (`lstm`, its own settings: 60 epochs, learning rate 3e-3) | 0.900 | 0.878 |
+
+- **SEKA-FT did not produce a useful model here.** It learned the answer format, but gave the same cause (R25)
+  for all 40 cases, which is right for 5 of them.
+- **The untrained model** never used the requested answer format, so all its answers counted as wrong.
+- **A second check** trained the model on only 8 cases, one per cause, for 25 epochs at a learning rate
+  of 2e-3. Asked about the same 8 cases, it gave four different causes and was right for 4. So the training does
+  change the answers, but this model did not even learn 8 cases completely.
+- `structured`, `explanation` and `vanilla` have not been compared yet.
+
+**This shows that the training runs from start to finish, not how good the method is.** The model is tiny, the
+training was short, and the simulated cases are far easier than TeleLogs: the LSTM reaches 0.132 there in the
+paper. The numbers cannot be compared with the paper's.
+
 ## Extending the Pipeline
 
 **Change the settings without code.** Copy [`pipeline.yaml`](configs/pipeline.yaml),
@@ -1693,7 +1779,7 @@ print(run_pipeline(records, engine=engine).explain())
 returns text to `LLMReasoningEngine` in [`engine.py`](src/ran_rca/llm/engine.py), and use
 that as the `engine`.
 
-**Prepare training data.** `build_training_example` creates examples in the paper's
+**Prepare training data for other tools.** `build_training_example` creates examples in the paper's
 format, and `write_jsonl` saves them:
 
 ```python
@@ -1850,7 +1936,8 @@ design goals; they have not been measured in a live network.
 
 - Its accuracy on real faults is unknown. In [testbed data](#first-run-on-real-measurements), it
   missed congestion and jamming, and most [artificial faults](#artificial-faults).
-- Nearly all limits are rules of thumb, and only three checks have met real measurements.
+- Nearly all limits are rules of thumb, and only six checks have met real measurements. In a
+  [commercial 5G network](#commercial-5g-network), causes were named in 23 to 42% of the fast minutes too.
 - The made-up test cases were written together with the checks, so passing them proves little.
 - `verified` means that a check fired, evidence from its layer is present and the score is high
   enough. It does not mean that the cause was confirmed.
@@ -1904,7 +1991,9 @@ design goals; they have not been measured in a live network.
   A model can answer differently each time, and its reason is not checked.
 - The model sees at most 200 records of an incident: alarms, texts and settings first, then an even
   selection of measurements. The checks use all of them.
-- The paper's trained model, SEKA-FT, is not included. Its results do not apply to this code.
+- The paper's trained model, SEKA-FT, is not included. Its results do not apply to this code. The
+  [training code](#training-a-model) was only tried with a tiny model on simulated
+  cases, and gave no useful model.
 
 **Operation, scale and privacy**
 
@@ -1992,7 +2081,7 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   model can take part, but the rules check its choice.
 - **What it does not show yet:** how accurate it is. It has not been measured on real or
   benchmark data, the checks missed congestion, jamming and artificial faults in testbed data, small language models made many mistakes in first trials, and SEKA-FT has
-  not been trained here. The paper's strong results belong to the paper's model, not to this
+  only been tried here with a tiny model on simulated cases, without a useful result. The paper's strong results belong to the paper's model, not to this
   code.
 - **What comes next:** measuring accuracy on real incidents and on TeleLogs. That result should decide whether
   better rules, a language model or a trained model is the best next step.
@@ -2033,6 +2122,9 @@ LLM-enabled-RCA-for-RAN/
 ├── scripts/
 │   ├── run_pipeline.sh           # Run the pipeline from the command line
 │   ├── convert_telelogs.py       # Turn TeleLogs questions into labeled cases
+│   ├── simulate_cases.py         # Write simulated drive tests
+│   ├── train_model.py            # Train and test SEKA-FT or a baseline
+│   ├── evaluate_ucc5g.py         # Run the checks on a commercial 5G network's data
 │   ├── evaluate_text_search.py   # Measure how well free-text tickets are understood
 │   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
@@ -2068,7 +2160,12 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── text_examples.py  # Example sentences for each cause
 │       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
-│       ├── training/             # Training examples in the paper's format
+│       ├── training/             # Training a model as in the paper
+│       │   ├── examples.py       # Training examples in the paper's format
+│       │   ├── variants.py       # Inputs and answers of the four training variants
+│       │   ├── finetune.py       # LoRA training and answering
+│       │   ├── lstm.py           # Baseline without a language model
+│       │   └── simulate.py       # Simulated drive tests with known causes
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       │   ├── metrics.py        # The measures
 │       │   ├── telelogs.py       # Converts TeleLogs questions
@@ -2089,6 +2186,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_multi_layer.py       # Records that cover several network layers
     ├── test_paper_alignment.py   # Decision path, PCI rule, M7 and evidence blocks
     ├── test_training_and_evaluation.py  # Training examples and metrics
+    ├── test_training.py          # Simulated cases, training variants and training
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models

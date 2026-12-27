@@ -16,7 +16,7 @@ model:
   api_key_env: ""                      # name of an environment variable, not the key
 
 # The paper's training settings (Section 5.1 of docs/paper/AI-ML-or-LLM-RCA.md).
-# For reference only: this project does not train a model, and no code reads them.
+# For reference only: scripts/train_model.py has the same defaults, but does not read them.
 fine_tuning:
   method: "seka-ft"           # structured evidence- and knowledge-aligned fine-tuning
   lora:

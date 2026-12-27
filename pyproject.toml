@@ -24,6 +24,12 @@ dev = [
     "ruff>=0.17",
     "types-PyYAML>=6.0",
 ]
+# Only for training a model, see "Training a Model" in the README.
+train = [
+    "peft>=0.13",
+    "torch>=2.2",
+    "transformers>=4.46",
+]
 
 [project.scripts]
 rca-pipeline = "ran_rca.api.cli:main"
@@ -48,3 +54,8 @@ select = ["E", "F", "W", "I", "B", "UP"]
 python_version = "3.12"
 files = ["src"]
 disallow_untyped_defs = true
+
+# Large and optional, so they are not installed for the type check.
+[[tool.mypy.overrides]]
+module = ["torch.*", "peft.*", "transformers.*"]
+ignore_missing_imports = true
