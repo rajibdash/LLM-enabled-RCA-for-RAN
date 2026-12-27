@@ -20,8 +20,8 @@ from ran_rca.correlation.correlator import (
     merge_groups,
     split_incidents,
 )
-from ran_rca.correlation.topology import collect_facts, find_connections
-from ran_rca.ingestion.fields import warn_about_fields
+from ran_rca.correlation.topology import Connections, collect_facts
+from ran_rca.ingestion.fields import warn_about_fields, warn_about_names
 from ran_rca.ingestion.normalizer import normalize_records
 from ran_rca.reasoning.alarms import find_alarms
 from ran_rca.reasoning.changes import find_changes
@@ -67,13 +67,18 @@ def _link_related(groups: list[EvidenceGroup], results: list[RCAResult], window:
     for group in groups:
         merged.setdefault(str(group.entity_id), EvidenceGroup(group.entity_id)).evidences += group.evidences
     facts = {entity: collect_facts(group) for entity, group in merged.items()}
-    connected = {entity: find_connections(entity, facts) for entity in facts}
+    connections = Connections(facts)
+    connected = {entity: connections.of(entity) for entity in facts}
+    numbers: dict[str, list[int]] = {}
+    for number, group in enumerate(groups):
+        numbers.setdefault(str(group.entity_id), []).append(number)
     for first, result in zip(groups, results, strict=True):
-        for second, other in zip(groups, results, strict=True):
-            reason = connected[str(first.entity_id)].get(str(second.entity_id))
-            if reason and gap(first, second) <= window:
+        reasons = connected[str(first.entity_id)]
+        for number in sorted(number for entity in reasons for number in numbers[entity]):
+            second, other = groups[number], results[number]
+            if gap(first, second) <= window:
                 result.related_incidents.append(other.incident_id)
-                result.related_reasons[other.incident_id] = reason
+                result.related_reasons[other.incident_id] = reasons[str(second.entity_id)]
 
 
 def gap(first: EvidenceGroup, second: EvidenceGroup) -> timedelta:
@@ -131,6 +136,7 @@ def run_incidents(
     engine = engine or ReasoningEngine()
     evidences = normalize_records(raw_records)
     warn_about_fields(evidences)
+    warn_about_names(evidences)
     groups = split_incidents(evidences, time_window)
     if len(groups) == 1:
         return [diagnose(groups[0], incident_id, engine, scoring)]

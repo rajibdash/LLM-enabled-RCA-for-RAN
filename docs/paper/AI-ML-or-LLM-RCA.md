@@ -523,6 +523,7 @@ LLM-enabled-RCA-for-RAN/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
 │   ├── run_pipeline.sh           # Run the pipeline from the command line
+│   ├── convert_telelogs.py       # Turn TeleLogs questions into labeled cases
 │   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
 │   └── ran_rca/                  # Python package
@@ -558,6 +559,7 @@ LLM-enabled-RCA-for-RAN/
 │       ├── training/             # Training examples in the paper's format
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       │   ├── metrics.py        # The measures
+│       │   ├── telelogs.py       # Converts TeleLogs questions
 │       │   └── benchmark.py      # Runs them on labeled cases
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── config.py         # Reads the settings file
@@ -587,6 +589,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_changes.py           # Sudden changes
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
+    ├── test_telelogs.py          # Conversion of TeleLogs questions
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
 ```

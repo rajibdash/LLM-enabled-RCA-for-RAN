@@ -6,12 +6,13 @@ import argparse
 import json
 import sys
 
-from ran_rca.api.cli import add_engine_options, read_engine_options
+from ran_rca.api.cli import add_engine_options, read_engine_options, use_utf8
 from ran_rca.evaluation.benchmark import evaluate, load_cases
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command line and return the process exit code."""
+    use_utf8()
     parser = argparse.ArgumentParser(
         prog="rca-evaluate",
         description="Compare the pipeline's diagnoses with known root causes.",

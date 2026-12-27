@@ -50,6 +50,7 @@ Communications Magazine).
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
   - [Measuring Accuracy](#measuring-accuracy)
+    - [TeleLogs Benchmark](#telelogs-benchmark)
     - [First Run on Real Measurements](#first-run-on-real-measurements)
     - [Artificial Faults](#artificial-faults)
   - [Extending the Pipeline](#extending-the-pipeline)
@@ -180,7 +181,7 @@ Last updated: 27 December 2026.
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 28 done, 2 partly done, 7 not done.
+**Overview:** 28 done, 3 partly done, 6 not done.
 
 **Pipeline**
 
@@ -218,7 +219,7 @@ not mean proven on a real network.
 | Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. `rca-evaluate` can already count false alarms |
 | Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
-| Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
+| Evaluation on TeleLogs | 🟡 Partly done | The [converter](#telelogs-benchmark) is written, but nothing has been measured. [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details |
 | Evaluation on TelecomTS | ✅ Done | The checks ran on its [real measurements](#first-run-on-real-measurements) and [artificial faults](#artificial-faults), with poor results. Its questions for language models were not used |
 | Baselines from the paper | ❌ Not done | Need the same data and models |
 | Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
@@ -227,7 +228,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 491 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 540 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -240,7 +241,7 @@ not mean proven on a real network.
 |---|---|---|
 | 1 | Measure accuracy and false alarms on real incidents | 20 to 30 solved cases for a first impression, plus healthy cells |
 | 2 | Tune the limits and remove checks that mislead | The results of step 1 |
-| 3 | Convert TeleLogs and measure M1 to M8 on it | Access to the dataset |
+| 3 | Measure the checks on TeleLogs with the [converter](#telelogs-benchmark) | Access to the dataset |
 | 4 | Compare the rules with larger language models | The data of steps 1 and 3 |
 | 5 | Train a model with SEKA-FT and compare the baselines | TeleLogs and a GPU |
 
@@ -519,7 +520,7 @@ model. This table goes through the paper item by item:
 | Training settings | Recorded only | [`default.yaml`](configs/llm/default.yaml) |
 | Downtilt refinement (M3) | Simplified | Uses tilt, height and distance; the paper gives no limits, so the rule is this project's own |
 | Knowledge grounding | Simplified | Small built-in knowledge base and keyword search over your own files |
-| M8 | Own definition | The paper counts an eighth candidate but does not describe it; here it means a transport bottleneck |
+| M8 | Own definition | The paper counts an eighth candidate but does not describe it; here it means a transport bottleneck. The TeleLogs paper lists overlapping coverage from other sites as its remaining cause, which is R25 here |
 | Fine-tuned model, baselines and reported scores | Not included | Need the datasets, model training and a GPU |
 | Agents, tool use, RLVR and image input | Not included | Reviewed in the paper, but not part of SEKA-FT |
 
@@ -733,6 +734,7 @@ data does not fire:
 | Attribute | Unit | Used for |
 |---|---|---|
 | `scheduled_rbs` | Resource blocks | M1 |
+| `carrier_rbs` | Resource blocks of the whole carrier, such as 273 for 100 MHz or 106 for 40 MHz at 30 kHz subcarrier spacing | M1, for narrow carriers |
 | `handover_count` | Count | M2 |
 | `mechanical_downtilt_deg`, `digital_tilt_deg` | Degrees | M3, added together. Values above 90, such as 255 for "default", are ignored |
 | `ue_speed_kmh` | km/h | M4 |
@@ -816,6 +818,10 @@ project causes a [warning](#imperfect-data).
   UTC. Different timestamp styles can be mixed in one file.
 - Numbers stored as text, such as `"90"`, are converted. Values that are not numbers,
   such as `"n/a"`, are ignored with a logged warning.
+- A decimal comma is understood, as in `"99,5"`. `"1,234"` is ignored with a warning, because it
+  could also mean 1234.
+- Spaces around entity names are removed. Names that differ only in case, such as `Cell-1` and
+  `cell-1`, stay separate and are logged, except in a live feed.
 - An unrecognized `type` or `layer` is kept as `unknown` and logged.
 - A field name that no check uses is logged once, with a suggestion if it looks misspelled.
 - A value outside the believable range, such as a positive RSRP, is logged once. So is a load
@@ -834,7 +840,7 @@ paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
 |---|---|---|---|---|
-| M1 | Insufficient scheduled resource blocks | Average `scheduled_rbs` is below 160 | The UE gets too little radio capacity, for example during congestion | MAC/RLC |
+| M1 | Insufficient scheduled resource blocks | Average `scheduled_rbs` is below 160, or below 59% of `carrier_rbs` if that is less | The UE gets too little radio capacity, for example during congestion | MAC/RLC |
 | M2 | Frequent handovers | `handover_count` is 3 or more | Each cell change can briefly interrupt data | RRC |
 | M3 | Aggressive serving-cell downtilt | `mechanical_downtilt_deg` plus `digital_tilt_deg` is above 20, unless the user is known to be within or below the beam | The signal is weak at the cell edge | Physical |
 | M4 | Excessive UE speed | `ue_speed_kmh` is above 40 | Fast movement makes the radio link less stable | MAC/RLC |
@@ -1456,6 +1462,32 @@ accuracy on real faults.**
 Use the label `healthy` for cases without a fault. The command then also counts false alarms:
 healthy cases for which it named a cause.
 
+### TeleLogs Benchmark
+
+[TeleLogs](https://huggingface.co/datasets/netop/TeleLogs) is the paper's main benchmark: simulated
+drive tests with one known cause each. **It has not been measured here yet**, because each user must
+request access with personal details. With access:
+
+```bash
+python scripts/convert_telelogs.py test.json cases.jsonl
+rca-evaluate cases.jsonl
+rca-evaluate cases.jsonl --ordered
+```
+
+The converter was written from the sample question in the
+[TeleLogs paper](https://arxiv.org/abs/2507.21974). For that one sample, the pipeline gives the
+paper's answer. The field names `question` and `answer` are assumed; use `--question-key` and
+`--answer-key` if they differ. The converter stops with an error at anything it does not recognize.
+
+These choices are this project's own and affect the result:
+
+- Details of the serving cell are only used where the throughput is below 600 Mbps.
+- The speed of a neighbor cell is not in the data. It is estimated from the places where that
+  neighbor was the serving cell.
+- "Overlapping coverage from other sites" is counted as R25, which `--ordered` leaves out.
+
+The authors ask not to share the dataset, so keep the files and converted cases out of this repository.
+
 ### First Run on Real Measurements
 
 [TelecomTS](https://huggingface.co/datasets/AliMaatouk/TelecomTS) is an open dataset recorded
@@ -1781,8 +1813,8 @@ design goals; they have not been measured in a live network.
   `time_window_minutes` to join the hours.
 - [Sudden changes](#sudden-changes) are reported without a cause. Gradual changes that stay within
   the limits are not noticed.
-- M1 expects at least 160 resource blocks, the paper's value. A narrower carrier cannot reach
-  that: the testbed cell has about 106, so M1 would always fire. Lower the limit for such cells.
+- M1 expects at least 160 resource blocks, the paper's value. A narrow carrier cannot reach that,
+  so M1 always fires there unless `carrier_rbs` is supplied. The 59% limit is a rule of thumb.
 - R10, R17, R33, R51 to R53 and parts of R35, R36 and R45 only repeat what another system reports.
 - R48 to R50 and some others need detailed measurements that many networks do not collect.
 - Checks that [describe the same fault](#understanding-the-output) support each other, so two
@@ -1796,10 +1828,10 @@ design goals; they have not been measured in a live network.
 - [Standard alarms](#standard-alarms) must be supplied as fields. The program does not connect to
   equipment or read NETCONF messages, and vendor-specific alarms are only listed.
 - An alarm shows what the equipment noticed. The fault behind it may be somewhere else.
-- Names must match exactly. `Cell-1` and `cell-1` are treated as two cells.
+- Names must match exactly. `Cell-1` and `cell-1` are treated as two cells, with a warning.
 - Without a correct `layer`, a cause is found but not verified in most cases.
 - Times without a zone are read as UTC, and clocks of different systems are assumed to agree.
-- Numbers with a decimal comma, such as `99,5`, are ignored with a warning.
+- Numbers with a thousands separator, such as `1,234`, are ignored with a warning.
 - File import covers CSV and 3GPP XML, not Excel or other vendor formats, and has not been tried
   with a real vendor export.
 - Connections between cells need sites, links or neighbor lists in the data. In data from distant
@@ -1815,21 +1847,24 @@ design goals; they have not been measured in a live network.
 - Knowledge entries explain a cause but do not affect its score.
 - Only [two small language models](#using-a-language-model) were tried, and they were often wrong.
   A model can answer differently each time, and its reason is not checked.
-- All evidence of an incident is sent to the model. A long incident can exceed what it can read.
+- The model sees at most 200 records of an incident: alarms, texts and settings first, then an even
+  selection of measurements. The checks use all of them.
 - The paper's trained model, SEKA-FT, is not included. Its results do not apply to this code.
 
 **Operation, scale and privacy**
 
 - It is a command and a Python package. There is no web page, database, user management or alerting.
 - It does not learn from corrections, and a live feed forgets everything when it is restarted.
-- It runs as one process and keeps all records in memory. In a small test on a laptop, 2000 cells
-  with four records each took about 4 seconds, and the time grew faster than the number of cells.
-- A live feed must arrive as JSON Lines. A record with a wrong time in the future makes later
-  correct records look old, so they are ignored. Cells that stop sending are never removed.
+- It runs as one process and keeps all records in memory. In a small test on a laptop, 8000 cells
+  with four records each took about 3 seconds.
+- A live feed must arrive as JSON Lines. Records more than a day in the future are ignored.
+  A smaller clock error can still make later records look old, so that they are ignored.
+- A live feed forgets a cell, with its settings, when nothing arrives from it for a day.
 - Data is not anonymized. Reports contain cell names, and warnings can contain whole records.
 - With a language model, the evidence leaves the program. An address starting with `http://` is
-  accepted, and sends it unencrypted.
-- The automated tests run on Linux only. It was developed on macOS, and Windows has not been tried.
+  accepted with a warning, and sends it unencrypted.
+- The automated tests run on Linux, macOS and Windows, but Docker and the package build are only
+  tested on Linux.
 
 ## Technical Debt
 
@@ -1846,6 +1881,13 @@ design goals; they have not been measured in a live network.
 
 | Issue | Fix |
 |---|---|
+| M1 always fired on narrow carriers | `carrier_rbs` lowers the limit |
+| One record with a wrong clock could block a cell in a live feed | Times over a day ahead are ignored |
+| Cells that stopped sending stayed in memory | Removed after a day |
+| Many cells took disproportionately long | Connections are looked up in an index |
+| A long incident could exceed what a language model can read | At most 200 records are sent |
+| Numbers with a decimal comma were ignored | Converted if the meaning is clear |
+| Tests ran on Linux only | Also on macOS and Windows |
 | Only a few alarm flags were understood | The [alarm lists](#standard-alarms) of O-RAN WG4 and 3GPP are built in |
 | M1 to M8 were listed as "did not fire" without data | Listed as "Checks without data" |
 | Long recordings were only averaged as one incident | [Parts of an hour](#short-faults) are examined too |
@@ -1931,6 +1973,7 @@ LLM-enabled-RCA-for-RAN/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
 │   ├── run_pipeline.sh           # Run the pipeline from the command line
+│   ├── convert_telelogs.py       # Turn TeleLogs questions into labeled cases
 │   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
 │   └── ran_rca/                  # Python package
@@ -1966,6 +2009,7 @@ LLM-enabled-RCA-for-RAN/
 │       ├── training/             # Training examples in the paper's format
 │       ├── evaluation/           # Accuracy, macro-F1 and significance tests
 │       │   ├── metrics.py        # The measures
+│       │   ├── telelogs.py       # Converts TeleLogs questions
 │       │   └── benchmark.py      # Runs them on labeled cases
 │       └── api/                  # Pipeline entry point & CLI
 │           ├── config.py         # Reads the settings file
@@ -1995,6 +2039,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_changes.py           # Sudden changes
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
+    ├── test_telelogs.py          # Conversion of TeleLogs questions
     ├── test_cli.py               # Command-line interface
     └── test_pipeline.py          # End-to-end smoke test
 ```
@@ -2010,7 +2055,8 @@ mypy            # Check types
 ```
 
 The [CI workflow](.github/workflows/ci.yml) runs these checks for every pull request and
-every push to `main`, with the tests on Python 3.12, 3.13, 3.14 and 3.15. It also builds
+every push to `main`, with the tests on Python 3.12, 3.13, 3.14 and 3.15 under Linux, and on 3.12
+under macOS and Windows. It also builds
 the package and both Docker images.
 
 ## Documentation

@@ -8,8 +8,11 @@ import pytest
 
 from ran_rca.api import cli
 from ran_rca.api.pipeline import run_pipeline
+from ran_rca.common.models import EvidenceType
+from ran_rca.correlation.correlator import split_incidents
+from ran_rca.ingestion.normalizer import normalize_records
 from ran_rca.llm.client import ChatClient, LLMError, LLMSettings, load_llm_settings
-from ran_rca.llm.engine import LLMReasoningEngine, parse_decision
+from ran_rca.llm.engine import LLMReasoningEngine, parse_decision, shorten
 
 
 class FakeModel:
@@ -188,3 +191,47 @@ def test_invalid_settings_are_rejected(tmp_path, text):
     path.write_text(text)
     with pytest.raises(ValueError):
         load_llm_settings(str(path))
+
+
+def _long_incident(texts=1):
+    """Build 1000 measurements and some alarms, as one incident."""
+    records = [{"entity_id": "c", "timestamp": i, "ue_speed_kmh": 90} for i in range(1000)]
+    records += [
+        {"entity_id": "c", "timestamp": 500.5 + i, "type": "alarm", "description": f"text {i}"}
+        for i in range(texts)
+    ]
+    return records
+
+
+@pytest.mark.parametrize(("texts", "kept"), [(1, 1), (150, 150), (400, 200)])
+def test_long_evidence_is_shortened(texts, kept):
+    """Alarms are kept first, and measurements still cover the whole period."""
+    group = split_incidents(normalize_records(_long_incident(texts)))[0]
+    short = shorten(group)
+    assert len(short.evidences) == 200
+    assert sum(e.evidence_type is EvidenceType.ALARM for e in short.evidences) == kept
+    times = [e.timestamp for e in short.evidences]
+    assert times == sorted(times)
+    if kept < 200:
+        assert (times[0], times[-1]) == (group.window_start, group.window_end)
+
+
+def test_model_is_told_about_missing_records():
+    """The checks use every record, and the prompt says what is left out."""
+    model = FakeModel('{"cause": "M4"}')
+    result = run_pipeline(_long_incident(), engine=LLMReasoningEngine(model))
+    assert result.top_hypothesis.code == "M4"
+    assert "Only 200 of 1001 records are shown" in model.prompts[0]
+
+
+@pytest.mark.parametrize(
+    ("url", "warned"),
+    [("http://localhost:8000/v1", False), ("http://127.0.0.1/v1", False), ("http://[::1]:1/v1", False),
+     ("https://example.com/v1", False), ("http://example.com/v1", True), ("http://10.0.0.5/v1", True)],
+)
+def test_unencrypted_addresses_cause_a_warning(tmp_path, caplog, url, warned):
+    """Network data should not cross a network in readable form."""
+    path = tmp_path / "model.yaml"
+    path.write_text(f"model: {{base_url: '{url}'}}", encoding="utf-8")
+    load_llm_settings(str(path))
+    assert ("not encrypted" in caplog.text) is warned

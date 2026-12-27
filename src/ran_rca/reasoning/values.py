@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-import math
 from typing import Any
 
 from ran_rca.common.models import EvidenceGroup
+from ran_rca.common.numbers import to_number
 
 logger = logging.getLogger(__name__)
 
@@ -24,12 +24,7 @@ def numeric_values(group: EvidenceGroup, key: str) -> list[float]:
         if raw is None:
             continue
         try:
-            # float(True) is 1.0, so booleans must be refused explicitly.
-            if isinstance(raw, bool):
-                raise TypeError("boolean is not a measurement")
-            number = float(raw)
-            if not math.isfinite(number):
-                raise ValueError("value is not finite")
+            number = to_number(raw)
         except (TypeError, ValueError, OverflowError) as exc:
             logger.warning(
                 "Ignoring non-numeric %s=%r for entity %s (%s)",

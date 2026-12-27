@@ -13,9 +13,10 @@ import json
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Protocol
 
-from ran_rca.common.models import EvidenceGroup, RootCauseHypothesis
+from ran_rca.common.models import EvidenceGroup, EvidenceType, RootCauseHypothesis
 from ran_rca.llm.client import LLMError
 from ran_rca.prompts.templates import SYSTEM_PROMPT, build_context_block
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
@@ -29,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 _CAUSES = {code: (name, text) for name, (code, text, _, _) in CHECK_TO_CAUSE.items()}
 
+#: More records than this could exceed what a model can read.
+MAX_RECORDS = 200
+
 
 class Model(Protocol):
     """Anything that can answer a prompt, such as ``ChatClient``."""
@@ -36,6 +40,31 @@ class Model(Protocol):
     def complete(self, system: str, user: str) -> str:
         """Return the model's reply as text."""
         ...
+
+
+def shorten(group: EvidenceGroup, limit: int = MAX_RECORDS) -> EvidenceGroup:
+    """Return at most ``limit`` records, in their original order.
+
+    Alarms, texts and settings come first, because each may be unique.
+    Measurements repeat, so an even selection of them shows the course.
+    """
+    records = group.evidences
+    if len(records) <= limit:
+        return group
+    unique = [i for i, e in enumerate(records) if e.description or e.evidence_type is not EvidenceType.KPI]
+    kept = _spread(unique, limit)
+    rest = sorted(set(range(len(records))) - set(unique))
+    kept += _spread(rest, limit - len(kept))
+    return replace(group, evidences=[records[i] for i in sorted(kept)])
+
+
+def _spread(items: list[int], count: int) -> list[int]:
+    """Pick up to ``count`` items evenly, including the first and the last."""
+    if len(items) <= count:
+        return items
+    if count < 2:
+        return items[:count]
+    return [items[round(i * (len(items) - 1) / (count - 1))] for i in range(count)]
 
 
 def build_decision_prompt(
@@ -51,10 +80,15 @@ def build_decision_prompt(
         f"  {name}: {'not measured' if name in missing and not value else value}"
         for name, value in checks.items()
     )
+    shown = shorten(group)
+    note = ""
+    if shown is not group:
+        counts = f"{len(shown.evidences)} of {len(group.evidences)}"
+        note = f"Only {counts} records are shown; the checks used all.\n"
     knowledge = "\n".join(f"  - {doc.title}: {doc.text}" for doc in documents) or "  none"
     causes = "\n".join(f"  {code}: {_CAUSES[code][1]}" for code in codes)
     return (
-        f"Evidence:\n{build_context_block(group)}\n\n"
+        f"Evidence:\n{note}{build_context_block(shown)}\n\n"
         f"Diagnostic check results:\n{results}\n\n"
         f"Domain knowledge:\n{knowledge}\n\n"
         f"Candidate root causes:\n{causes}\n\n"

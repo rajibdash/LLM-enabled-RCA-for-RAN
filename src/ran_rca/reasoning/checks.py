@@ -35,6 +35,9 @@ class DiagnosticThresholds:
     low_throughput_mbps: float = 600.0
     high_speed_kmh: float = 40.0
     low_rb_count: float = 160.0
+    #: Limit for narrow carriers, as a share of ``carrier_rbs``. 160 of the 273
+    #: resource blocks of a 100 MHz carrier are 59%.
+    low_rb_share_pct: float = 59.0
     frequent_handover_count: int = 3
     overshoot_distance_km: float = 1.0
     #: Compared with mechanical plus digital tilt.
@@ -282,6 +285,15 @@ def checks_without_data(group: EvidenceGroup) -> list[str]:
     return [name for name, found in measured.items() if not found]
 
 
+def _low_rb_limit(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> float:
+    """Return the paper's limit, or less for a carrier that is too narrow to
+    reach it, if its size is known."""
+    sizes = [size for size in numeric_values(group, "carrier_rbs") if size > 0]
+    if not sizes:
+        return thresholds.low_rb_count
+    return min(thresholds.low_rb_count, max(sizes) * thresholds.low_rb_share_pct / 100)
+
+
 def run_diagnostic_checks(
     group: EvidenceGroup, thresholds: DiagnosticThresholds | None = None
 ) -> dict[str, bool]:
@@ -298,7 +310,7 @@ def run_diagnostic_checks(
 
     # The paper defines this check on the average, not the lowest value.
     rbs = numeric_values(group, "scheduled_rbs")
-    checks["low_rb_check"] = bool(rbs) and (sum(rbs) / len(rbs)) < thresholds.low_rb_count
+    checks["low_rb_check"] = bool(rbs) and (sum(rbs) / len(rbs)) < _low_rb_limit(group, thresholds)
 
     handover_counts = numeric_values(group, "handover_count")
     checks["handover_check"] = (

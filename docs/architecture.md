@@ -155,7 +155,8 @@ The measures used in the paper's case study: accuracy, macro-F1, accuracy per
 cause, decision-path consistency, 95% confidence intervals, the exact McNemar and
 paired permutation tests, and Holm–Bonferroni correction. `benchmark.py` applies accuracy
 and macro-F1 to labeled cases, counts false alarms on healthy ones, and is used by the
-`rca-evaluate` command.
+`rca-evaluate` command. `telelogs.py` turns TeleLogs
+questions into such cases.
 
 ### Live feeds
 

@@ -13,6 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Rajib Dash" }]
 dependencies = [
     "pyyaml>=6.0",
+    "tzdata; sys_platform == 'win32'",  # Windows has no time zone names of its own
 ]
 
 [project.optional-dependencies]

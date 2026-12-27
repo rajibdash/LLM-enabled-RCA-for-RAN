@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -122,12 +123,21 @@ def _follow_input(monitor: LiveMonitor, as_json: bool) -> int:
     return 0
 
 
+def use_utf8() -> None:
+    """Read and write UTF-8 everywhere. Windows would otherwise use another
+    encoding for piped data and damage names such as "Zürich"."""
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command line and return the process exit code.
 
     ``argv`` defaults to the arguments given on the command line; tests pass
     their own list instead.
     """
+    use_utf8()
     parser = argparse.ArgumentParser(
         prog="rca-pipeline",
         description="Run the evidence-grounded telecom RCA pipeline over a JSON evidence file.",

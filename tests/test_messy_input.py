@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from ran_rca.api.pipeline import run_pipeline
+from ran_rca.api.pipeline import run_incidents, run_pipeline
+from ran_rca.common.numbers import to_number
 from ran_rca.ingestion.normalizer import normalize_record, normalize_records
 
 
@@ -70,3 +71,37 @@ def test_unusable_kpi_is_ignored_with_warning(value, caplog):
     result = run_pipeline([_record(ue_speed_kmh=value), _record(scheduled_rbs=100)])
     assert [h.code for h in result.ranked_hypotheses] == ["M1"]
     assert "ue_speed_kmh" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("text", "number"),
+    [("99,5", 99.5), ("-0,123", -0.123), (" 12,3456 ", 12.3456), ("1,234", None), ("1,234.5", None),
+     ("1,2,3", None), ("1.5", 1.5)],
+)
+def test_decimal_comma(text, number):
+    """1,234 could also mean 1234, so it is refused instead of guessed."""
+    if number is None:
+        with pytest.raises(ValueError):
+            to_number(text)
+    else:
+        assert to_number(text) == number
+
+
+def test_spaces_around_a_name_are_ignored_and_case_is_reported(caplog):
+    """Both spellings stay separate, because both could exist."""
+    names = ["Cell-1", " Cell-1 ", "cell-1"]
+    results = run_incidents([{"entity_id": n, "timestamp": 0, "ue_speed_kmh": 90} for n in names], "x")
+    assert [r.incident_id for r in results] == ["x/Cell-1", "x/cell-1"]
+    assert "Cell-1 and cell-1" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("fields", "code"),
+    [({"scheduled_rbs": 100}, "M1"), ({"scheduled_rbs": 100, "carrier_rbs": 106}, "M0"),
+     ({"scheduled_rbs": 50, "carrier_rbs": 106}, "M1"), ({"scheduled_rbs": 165, "carrier_rbs": 273}, "M0"),
+     ({"scheduled_rbs": 159, "carrier_rbs": 273}, "M1")],
+)
+def test_narrow_carrier_has_a_lower_limit(fields, code):
+    """A carrier with 106 resource blocks can never reach the paper's 160."""
+    record = {"entity_id": "c", "timestamp": 0, "layer": "mac", **fields}
+    assert run_pipeline([record]).top_hypothesis.code == code

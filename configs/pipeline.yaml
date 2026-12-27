@@ -8,6 +8,7 @@ thresholds:
   low_throughput_mbps: 600       # from the paper
   high_speed_kmh: 40             # from the paper
   low_rb_count: 160              # from the paper
+  low_rb_share_pct: 59           # limit for narrow carriers, if carrier_rbs is supplied; this project's choice
   overshoot_distance_km: 1.0     # from the paper
   frequent_handover_count: 3     # this project's choice; tune for your network
   aggressive_downtilt_deg: 20    # mechanical + digital; this project's choice

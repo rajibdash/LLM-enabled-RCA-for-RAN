@@ -5,6 +5,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import timedelta
 
 import pytest
 
@@ -86,6 +87,7 @@ def test_busy_feed_is_diagnosed_before_it_pauses():
     assert time.monotonic() - started < 3
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send Ctrl+C to one program")
 def test_command_reports_while_the_input_is_open():
     """The real command reports at once and stops cleanly on Ctrl+C."""
     # Programs started in the background ignore Ctrl+C, and so would this one
@@ -121,3 +123,33 @@ def test_unsupported_combinations_are_errors(arguments):
     """Options that make no sense together are refused."""
     with pytest.raises(SystemExit):
         cli.main(arguments)
+
+
+def test_wrong_clock_does_not_block_a_cell(caplog):
+    """One record far in the future is ignored, and correct ones still count."""
+    monitor = LiveMonitor()
+    ahead = int(time.time()) // MINUTE + 3 * 24 * 60
+    assert _feed(monitor, _record(ahead, ue_speed_kmh=10)) == []
+    assert "in the future" in caplog.text
+    assert _feed(monitor, _record(1, ue_speed_kmh=90)) == [("incident-live/cell-1", ["M4"])]
+
+
+def test_time_without_a_zone_can_be_some_hours_ahead():
+    """Local times are read as UTC, so they must not count as wrong."""
+    monitor = LiveMonitor()
+    ahead = int(time.time()) // MINUTE + 14 * 60
+    assert _feed(monitor, _record(ahead, ue_speed_kmh=90)) == [("incident-live/cell-1", ["M4"])]
+
+
+def test_silent_entities_are_removed(monkeypatch):
+    """A cell that stops sending is forgotten; the others keep their settings."""
+    clock = [0.0]
+    monkeypatch.setattr("ran_rca.api.live.time.monotonic", lambda: clock[0])
+    monitor = LiveMonitor(forget_after=timedelta(hours=1))
+    _feed(monitor, _record(0, "old", ue_speed_kmh=90), _record(0, "new", ue_speed_kmh=90))
+    clock[0] = 3000
+    _feed(monitor, _record(1, "new", ue_speed_kmh=90))
+    clock[0] = 4000
+    _feed(monitor, _record(2, "new", ue_speed_kmh=90))
+    for store in (monitor._evidence, monitor._groups, monitor._facts, monitor._causes, monitor._arrived):
+        assert list(store) == ["new"]

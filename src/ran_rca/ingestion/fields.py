@@ -13,6 +13,7 @@ from difflib import get_close_matches
 from statistics import median
 
 from ran_rca.common.models import Evidence
+from ran_rca.common.numbers import to_number
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ KNOWN_FIELDS: dict[str, tuple[float, float] | None] = {
     "beam_failure_count": _POSITIVE,
     # Load and traffic
     "scheduled_rbs": _POSITIVE,
+    "carrier_rbs": _POSITIVE,
     "prb_utilization_pct": _PERCENT,
     "neighbor_prb_utilization_pct": _PERCENT,
     "pdcch_utilization_pct": _PERCENT,
@@ -186,7 +188,21 @@ def _numbers(evidences: list[Evidence], name: str) -> list[float]:
         raw = evidence.get(name)
         for item in raw if isinstance(raw, (list, tuple)) else [raw]:
             try:
-                numbers.append(float(item) if not isinstance(item, bool) else float("nan"))
+                numbers.append(to_number(item))
             except (TypeError, ValueError, OverflowError):
                 continue
-    return [number for number in numbers if number == number]
+    return numbers
+
+
+def warn_about_names(evidences: Iterable[Evidence]) -> None:
+    """Log entities whose names differ only in upper and lower case.
+
+    They stay separate, because some networks may really use both names.
+    """
+    spellings: dict[str, set[str]] = {}
+    for evidence in evidences:
+        name = str(evidence.entity_id)
+        spellings.setdefault(name.casefold(), set()).add(name)
+    similar = [" and ".join(sorted(names)) for names in spellings.values() if len(names) > 1]
+    if similar:
+        logger.warning("Entities whose names differ only in case are kept apart: %s", "; ".join(similar))

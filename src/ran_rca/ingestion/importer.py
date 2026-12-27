@@ -20,6 +20,8 @@ from itertools import islice
 from typing import IO, Any
 from zoneinfo import ZoneInfo
 
+from ran_rca.common.numbers import to_number
+
 logger = logging.getLogger(__name__)
 
 
@@ -40,9 +42,9 @@ class FieldSource:
         if self.divide_by is None and self.scale == 1 and self.offset == 0:
             return value  # Text, such as "true", is passed on unchanged.
         try:
-            number = float(value)
+            number = to_number(value)
             if self.divide_by is not None:
-                number /= float(row.get(self.divide_by) or 0)
+                number /= to_number(row.get(self.divide_by) or 0)
         except (TypeError, ValueError, ZeroDivisionError):
             # For example no handover attempts, so there is no failure rate.
             return None

@@ -1,9 +1,13 @@
 # Author: Rajib Dash
 """Tests for finding out which entities are connected."""
+from collections import Counter
+from random import Random
+
 import pytest
 
 from ran_rca.api.live import LiveMonitor
 from ran_rca.api.pipeline import run_incidents
+from ran_rca.correlation.topology import Connections, EntityFacts
 
 
 def _record(entity, **fields):
@@ -69,3 +73,40 @@ def test_report_and_live_feed_give_the_reason():
     for record in records:
         monitor.add(record)
     assert [r.related_reasons for r in monitor.update()] == [{"x/b": "same site"}, {"x/a": "same site"}]
+
+
+def test_index_gives_the_same_result_as_comparing_every_pair():
+    """The faster lookup must not change which entities are connected."""
+    random = Random(1)
+    facts = {
+        f"e{i}": EntityFacts(
+            named={f"e{random.randrange(40)}" for _ in range(random.randrange(3))},
+            sites={("site_id", str(random.randrange(12)))} if random.random() < 0.5 else set(),
+            pcis={random.randrange(30) for _ in range(random.randrange(3))},
+            neighbor_pcis={random.randrange(30) for _ in range(random.randrange(4))},
+        )
+        for i in range(30)
+    }
+    owners = Counter(pci for item in facts.values() if len(item.pcis) == 1 for pci in item.pcis)
+
+    def sees(first, second):
+        """True if the first lists the second, whose PCI is unique."""
+        return len(second.pcis) == 1 and any(owners[p] == 1 and p in first.neighbor_pcis for p in second.pcis)
+
+    index, reasons = Connections(facts), set()
+    for name, own in facts.items():
+        expected = {}
+        for other, item in facts.items():
+            if other == name:
+                continue
+            if other in own.named or name in item.named:
+                expected[other] = "connected"
+            elif own.sites & item.sites:
+                expected[other] = "same site"
+            elif shared := own.named & item.named:
+                expected[other] = f"both connected to {min(shared)}"
+            elif sees(own, item) or sees(item, own):
+                expected[other] = "neighbor cell"
+        assert list(index.of(name).items()) == list(expected.items())
+        reasons |= {reason.split(" to ")[0] for reason in expected.values()}
+    assert reasons == {"connected", "same site", "both connected", "neighbor cell"}

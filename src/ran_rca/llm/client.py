@@ -7,11 +7,16 @@ network data, so the default address is the user's own machine.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
+import logging
 import os
 import urllib.request
 from dataclasses import dataclass, fields
 from typing import Any
+from urllib.parse import urlsplit
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(RuntimeError):
@@ -61,7 +66,18 @@ def load_llm_settings(path: str) -> LLMSettings:
     settings = LLMSettings(**values)
     if not settings.base_url.startswith(("http://", "https://")):
         raise ValueError("'model.base_url' must start with http:// or https://")
+    if settings.base_url.startswith("http://") and not _is_this_computer(settings.base_url):
+        logger.warning("%s is not encrypted, so others may read the data sent to it", settings.base_url)
     return settings
+
+
+def _is_this_computer(url: str) -> bool:
+    """True if data sent to this address never leaves the computer."""
+    host = urlsplit(url).hostname or ""
+    try:
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 class ChatClient:

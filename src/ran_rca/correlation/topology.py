@@ -7,8 +7,7 @@ see each other as neighbors.
 """
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -60,29 +59,57 @@ def collect_facts(group: EvidenceGroup) -> EntityFacts:
     return facts
 
 
+class Connections:
+    """Looks up connected entities without comparing every pair."""
+
+    def __init__(self, facts: Mapping[str, EntityFacts]) -> None:
+        """Index the facts of all entities."""
+        self._facts = facts
+        self._position = {name: number for number, name in enumerate(facts)}
+        self._at_site: dict[tuple[str, str], list[str]] = {}
+        self._naming: dict[str, list[str]] = {}
+        self._listing_pci: dict[int, list[str]] = {}
+        # A PCI is reused across a network, so it identifies a cell only if just
+        # one entity has it. An entity with several serving PCIs, such as a drive
+        # test through many cells, is not a cell.
+        self._with_pci: dict[int, list[str]] = {}
+        for name, item in facts.items():
+            for site in item.sites:
+                self._at_site.setdefault(site, []).append(name)
+            for other in item.named:
+                self._naming.setdefault(other, []).append(name)
+            for pci in item.neighbor_pcis:
+                self._listing_pci.setdefault(pci, []).append(name)
+            if len(item.pcis) == 1:
+                self._with_pci.setdefault(next(iter(item.pcis)), []).append(name)
+
+    def of(self, entity: str) -> dict[str, str]:
+        """Return the entities connected to ``entity``, each with the reason."""
+        own = self._facts[entity]
+        found: dict[str, str] = {}
+
+        def note(names: Iterable[str], reason: str) -> None:
+            """Remember the first reason found for each entity."""
+            for name in names:
+                if name != entity and name in self._facts:
+                    found.setdefault(name, reason)
+
+        note(own.named, "connected")
+        note(self._naming.get(entity, ()), "connected")
+        for site in own.sites:
+            note(self._at_site.get(site, ()), "same site")
+        for shared in sorted(own.named):
+            note(self._naming[shared], f"both connected to {shared}")
+        for pci in own.neighbor_pcis:
+            if len(owners := self._with_pci.get(pci, [])) == 1:
+                note(owners, "neighbor cell")
+        for pci in own.pcis:
+            if self._with_pci.get(pci) == [entity]:
+                note(self._listing_pci.get(pci, ()), "neighbor cell")
+        return dict(sorted(found.items(), key=lambda item: self._position[item[0]]))
+
+
 def find_connections(entity: str, facts: Mapping[str, EntityFacts]) -> dict[str, str]:
-    """Return the entities connected to ``entity``, each with the reason."""
-    # A PCI is reused across a network, so it identifies a cell only if just
-    # one entity has it. An entity with several serving PCIs, such as a drive
-    # test through many cells, is not a cell.
-    owners = Counter(pci for item in facts.values() if len(item.pcis) == 1 for pci in item.pcis)
-
-    def sees(first: EntityFacts, second: EntityFacts) -> bool:
-        """True if the first lists the second as a neighbor cell."""
-        return len(second.pcis) == 1 and any(
-            owners[pci] == 1 and pci in first.neighbor_pcis for pci in second.pcis
-        )
-
-    own, found = facts[entity], {}
-    for name, other in facts.items():
-        if name == entity:
-            continue
-        if name in own.named or entity in other.named:
-            found[name] = "connected"
-        elif own.sites & other.sites:
-            found[name] = "same site"
-        elif shared := own.named & other.named:
-            found[name] = f"both connected to {min(shared)}"
-        elif sees(own, other) or sees(other, own):
-            found[name] = "neighbor cell"
-    return found
+    """Return the entities connected to ``entity``, each with the reason.
+    To ask for many entities, create ``Connections`` once instead."""
+    return Connections(facts).of(entity)

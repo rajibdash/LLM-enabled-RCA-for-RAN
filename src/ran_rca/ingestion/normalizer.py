@@ -108,6 +108,7 @@ def normalize_record(record: dict[str, Any]) -> Evidence:
     if "timestamp" not in record:
         raise ValueError("record is missing required field 'timestamp'")
 
+    entity_id = record["entity_id"]
     raw_type = str(record.get("type") or "").strip().lower()
     evidence_type = _TYPE_ALIASES.get(raw_type, EvidenceType.UNKNOWN) if raw_type else EvidenceType.KPI
     if raw_type and raw_type not in _TYPE_ALIASES:
@@ -122,7 +123,7 @@ def normalize_record(record: dict[str, Any]) -> Evidence:
     return Evidence(
         source=record.get("source", "unknown"),
         evidence_type=evidence_type,
-        entity_id=record["entity_id"],
+        entity_id=entity_id.strip() if isinstance(entity_id, str) else entity_id,
         timestamp=_parse_timestamp(record["timestamp"]),
         attributes=attributes,
         layer=layer,

@@ -13,13 +13,13 @@ import queue
 import threading
 import time
 from collections.abc import Iterable, Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ran_rca.api.pipeline import diagnose, gap
 from ran_rca.common.models import Evidence, EvidenceGroup, RCAResult
 from ran_rca.correlation.correlator import DEFAULT_TIME_WINDOW, is_standing, latest_window
-from ran_rca.correlation.topology import EntityFacts, collect_facts, find_connections
+from ran_rca.correlation.topology import Connections, EntityFacts, collect_facts
 from ran_rca.ingestion.fields import warn_about_fields
 from ran_rca.ingestion.normalizer import normalize_records
 from ran_rca.reasoning.engine import ReasoningEngine
@@ -32,6 +32,11 @@ logger = logging.getLogger(__name__)
 SETTLE_SECONDS = 1.0
 #: Diagnose at least this often while records keep arriving.
 MAX_WAIT_SECONDS = 5.0
+#: Entities that send nothing for this long are removed.
+FORGET_AFTER = timedelta(days=1)
+#: Later times than this must be wrong. Less would reject local times that
+#: are read as UTC, because their zone is missing.
+MAX_AHEAD = timedelta(days=1)
 
 
 class LiveMonitor:
@@ -43,13 +48,18 @@ class LiveMonitor:
         engine: ReasoningEngine | None = None,
         scoring: ScoringSettings | None = None,
         time_window: timedelta = DEFAULT_TIME_WINDOW,
+        forget_after: timedelta = FORGET_AFTER,
     ) -> None:
-        """Create a monitor. The arguments are the same as for ``run_incidents``."""
+        """Create a monitor. An entity is removed when nothing arrives for
+        ``forget_after``. The other arguments are as for ``run_incidents``."""
         self.incident_id = incident_id
         self.engine = engine or ReasoningEngine()
         self.scoring = scoring
         self.time_window = time_window
+        self.forget_after = forget_after
         self._evidence: dict[str, list[Evidence]] = {}
+        #: When each entity last sent a record, on this computer's clock.
+        self._arrived: dict[str, float] = {}
         self._groups: dict[str, EvidenceGroup] = {}
         self._facts: dict[str, EntityFacts] = {}
         #: Causes last reported for each entity, with their verified flag.
@@ -65,18 +75,26 @@ class LiveMonitor:
         ignored."""
         for evidence in normalize_records([record]):
             entity = str(evidence.entity_id)
+            if evidence.timestamp > datetime.now(UTC) + MAX_AHEAD:
+                # It would make all correct records look too old.
+                logger.warning(
+                    "Ignoring a record for %s with a time in the future: %s", entity, evidence.timestamp
+                )
+                continue
             group = self._groups.get(entity)
             newest = group.window_end if group else None
             if newest and not is_standing(evidence) and newest - evidence.timestamp > self.time_window:
                 logger.warning("Ignoring a record for %s that is older than the time window", entity)
                 continue
             self._evidence.setdefault(entity, []).append(evidence)
+            self._arrived[entity] = time.monotonic()
             self._changed[entity] = None
 
     def update(self) -> list[RCAResult]:
         """Diagnose the entities with new records and return those whose
         causes changed or that show a new sudden change. A cause that has gone
         is reported once as ``M0``."""
+        self._forget_silent()
         reports = []
         changed, self._changed = list(self._changed), {}
         for entity in changed:
@@ -94,17 +112,30 @@ class LiveMonitor:
                 reports.append((entity, result))
             self._causes[entity], self._jumps[entity] = causes, jumps
         # Look for related entities once all of them are up to date.
+        connections = Connections(self._facts) if reports else None
         for entity, result in reports:
-            result.related_reasons = self._related(entity)
+            result.related_reasons = self._related(entity, connections) if connections else {}
             result.related_incidents = list(result.related_reasons)
         return [result for _, result in reports]
 
-    def _related(self, entity: str) -> dict[str, str]:
+    def _forget_silent(self) -> None:
+        """Remove entities that no longer send, which also limits memory use."""
+        limit = time.monotonic() - self.forget_after.total_seconds()
+        for entity in [name for name, arrived in self._arrived.items() if arrived < limit]:
+            logger.info("Removing %s, which has stopped sending", entity)
+            stores: tuple[dict[str, Any], ...] = (
+                self._evidence, self._groups, self._facts, self._causes, self._jumps, self._arrived,
+                self._changed,
+            )
+            for store in stores:
+                store.pop(entity, None)
+
+    def _related(self, entity: str, connections: Connections) -> dict[str, str]:
         """Name connected entities that have a cause at about the same time,
         each with the reason why it is connected."""
         return {
             f"{self.incident_id}/{other}": reason
-            for other, reason in find_connections(entity, self._facts).items()
+            for other, reason in connections.of(entity).items()
             if self._causes.get(other) and gap(self._groups[entity], self._groups[other]) <= self.time_window
         }
 
