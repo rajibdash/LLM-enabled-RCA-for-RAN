@@ -1097,7 +1097,8 @@ bring the information together but do not find anything new.
 
 Each report starts with the affected entity, the period covered and the throughput
 symptom, if throughput was supplied. It then lists once which checks fired and which did
-not, so you can see what was ruled out. Each candidate includes:
+not. M1 to M8 are listed as not fired even if their data is missing, so this alone does not rule
+them out. Each candidate includes:
 
 - **Root cause candidate:** the code and description of the suspected cause
 - **Found by:** the check behind the cause; missing if only text or a language model suggested it
@@ -1610,24 +1611,84 @@ design goals; they have not been measured in a live network.
 
 ## Limitations
 
-- It can only find the causes listed under [Diagnostic Checks](#diagnostic-checks).
-- The built-in knowledge base is a small sample. It can search text files you supply, by
-  keyword only. It does not read PDFs, and no 3GPP specifications or manuals are included.
-- Knowledge base entries explain a cause but do not affect its score.
-- Alarm, log and ticket text is only searched for known English phrases and those you add.
-  Other wording is missed, and unusual denials can be misread.
-- A language model can give different answers to the same evidence, and its stated reason
-  is not checked for accuracy.
-- A live feed must arrive as JSON Lines in this project's input format. A record with a
-  wrong time in the future makes later correct records look old, so they are ignored.
-- Connections between cells are worked out from sites, links and neighbor lists in the data.
-  Without these, related incidents are not linked.
-- Most checks compare averages with fixed limits. [Sudden changes](#sudden-changes) are reported
-  as well, but without a cause, and gradual changes within the limits are not noticed.
-- Some checks, such as R48 to R50, need detailed measurements that many networks do not
-  collect.
-- Its accuracy has not been measured on real or benchmark data. In a
-  [first run on testbed data](#first-run-on-real-measurements), it missed congestion and jamming.
+**Scope**
+
+- It explains low throughput. Dropped calls, failed connections, voice quality and delay are
+  covered only where they also slow users down.
+- It is written for 5G. It has not been tested with 4G data, and its limits may not suit it.
+- It only finds the causes listed under [Diagnostic Checks](#diagnostic-checks). An unknown fault
+  gives `M0`, or a wrong cause if it looks like a known one.
+- It suggests causes but no detailed repair steps, and it changes nothing in the network.
+
+**Accuracy and evidence**
+
+- Its accuracy on real faults is unknown. In [testbed data](#first-run-on-real-measurements), it
+  missed congestion and jamming, and most [artificial faults](#artificial-faults).
+- Nearly all limits are rules of thumb, and only three checks have met real measurements.
+- The made-up test cases were written together with the checks, so passing them proves little.
+- `verified` means that a check fired, evidence from its layer is present and the score is high
+  enough. It does not mean that the cause was confirmed.
+- The score does not consider how much data there is. One single record can give a score of 1.0.
+- `M0` does not mean that a cell is healthy. The data for the right check may be missing.
+- The checks M1 to M8 are listed as "did not fire" even if their data is missing. The other
+  checks are only listed if their value was measured.
+
+**How the checks work**
+
+- Most checks average a value over the whole incident. An incident ends only after a gap of more
+  than 15 minutes, so a week of 15-minute counters is one incident, and one bad hour in it can be
+  missed. Pass shorter periods to avoid this.
+- With hourly counters, each hour becomes its own incident with one record. Checks that need
+  several records, such as R48 and [sudden changes](#sudden-changes), then cannot work. Raise
+  `time_window_minutes` to join the hours.
+- [Sudden changes](#sudden-changes) are reported without a cause. Gradual changes that stay within
+  the limits are not noticed.
+- M1 expects at least 160 resource blocks, the paper's value. A narrower carrier cannot reach
+  that: the testbed cell has about 106, so M1 would always fire. Lower the limit for such cells.
+- R10, R17, R33 and parts of R35, R36 and R45 only repeat what another system reports.
+- R48 to R50 and some others need detailed measurements that many networks do not collect.
+- Checks that [describe the same fault](#understanding-the-output) support each other, so two
+  separate faults of that kind can look like one.
+
+**Input data**
+
+- Units are not checked. A block error rate given as 0.9 instead of 90 percent is accepted and
+  looks healthy.
+- Unknown field names are not reported. A misspelled field has no effect, and its check stays silent.
+- Names must match exactly. `Cell-1` and `cell-1` are treated as two cells.
+- Without a correct `layer`, a cause is found but not verified in most cases.
+- Times without a zone are read as UTC, and clocks of different systems are assumed to agree.
+- Numbers with a decimal comma, such as `99,5`, are ignored with a warning.
+- File import covers CSV and 3GPP XML, not Excel or other vendor formats, and has not been tried
+  with a real vendor export.
+- Connections between cells need sites, links or neighbor lists in the data. In data from distant
+  regions, a reused PCI can link the wrong cells.
+
+**Text, knowledge and language models**
+
+- Alarm, log and ticket text is only searched for known English phrases and those you add. Other
+  wording is missed, and unusual denials can be misread.
+- Reports are in English only.
+- The built-in knowledge base is a small sample written for this project. No 3GPP specifications or
+  manuals are included. Your own documents must be text files and are searched by keyword only.
+- Knowledge entries explain a cause but do not affect its score.
+- Only [two small language models](#using-a-language-model) were tried, and they were often wrong.
+  A model can answer differently each time, and its reason is not checked.
+- All evidence of an incident is sent to the model. A long incident can exceed what it can read.
+- The paper's trained model, SEKA-FT, is not included. Its results do not apply to this code.
+
+**Operation, scale and privacy**
+
+- It is a command and a Python package. There is no web page, database, user management or alerting.
+- It does not learn from corrections, and a live feed forgets everything when it is restarted.
+- It runs as one process and keeps all records in memory. In a small test on a laptop, 2000 cells
+  with four records each took about 4 seconds, and the time grew faster than the number of cells.
+- A live feed must arrive as JSON Lines. A record with a wrong time in the future makes later
+  correct records look old, so they are ignored. Cells that stop sending are never removed.
+- Data is not anonymized. Reports contain cell names, and warnings can contain whole records.
+- With a language model, the evidence leaves the program. An address starting with `http://` is
+  accepted, and sends it unencrypted.
+- The automated tests run on Linux only. It was developed on macOS, and Windows has not been tried.
 
 ## Technical Debt
 
@@ -1637,6 +1698,9 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Automated tests use made-up and sample data only | Real data may reveal other problems, as the [first run](#first-run-on-real-measurements) did |
+| M1 to M8 are listed as "did not fire" without data | It looks as if these causes were ruled out |
+| Long recordings are averaged as one incident | A short fault in them can be missed |
+| Unknown field names and wrong units are not reported | A mistake in the data looks like a healthy cell |
 | The use of user counts for congestion is only tested with made-up cases | Its limits may not suit a real network |
 
 **Recently fixed**
