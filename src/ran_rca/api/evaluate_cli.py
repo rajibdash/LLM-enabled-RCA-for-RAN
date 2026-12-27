@@ -36,6 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Macro-F1:  {result['macro_f1']:.3f}")
     print(f"Verified:  {result['verified']}")
     print(f"Undecided: {result['undecided']}")
+    if result["healthy_cases"]:
+        alarms = result["false_alarms"]
+        causes = ", ".join(f"{code}: {count}" for code, count in alarms.items())
+        total = f"{sum(alarms.values())} of {result['healthy_cases']} healthy cases"
+        print(f"False alarms: {total}" + (f" ({causes})" if causes else ""))
     print("Accuracy by cause:")
     for code, value in result["accuracy_by_cause"].items():
         print(f"  {code}: {value:.3f}")

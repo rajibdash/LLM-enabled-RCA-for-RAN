@@ -37,12 +37,15 @@ Communications Magazine).
   - [Quick Start](#quick-start)
   - [Usage](#usage)
   - [Input Format](#input-format)
+    - [Importing Vendor Files](#importing-vendor-files)
+    - [Imperfect Data](#imperfect-data)
   - [Diagnostic Checks](#diagnostic-checks)
   - [Causes of Throughput Drop](#causes-of-throughput-drop)
   - [Understanding the Output](#understanding-the-output)
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
   - [Measuring Accuracy](#measuring-accuracy)
+    - [First Run on Real Measurements](#first-run-on-real-measurements)
   - [Extending the Pipeline](#extending-the-pipeline)
   - [Docker](#docker)
   - [Building the Package](#building-the-package)
@@ -80,6 +83,7 @@ idea.
 | 25 Dec 2026 | Several layers per record, optional language model, document search and accuracy measurement |
 | 25 Dec 2026 | Live feeds, a list of 61 causes of throughput drop, and 45 more checks (R1 to R45) |
 | 27 Dec 2026 | Connections between cells worked out from ordinary records, five more checks (R46 to R50), and a test of small language models on free-text tickets |
+| 27 Dec 2026 | Import of CSV and 3GPP files, and a [first run on real measurements](#first-run-on-real-measurements) |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -156,8 +160,9 @@ final decision. The aim is to assist network engineers, not to replace them.
 
 This is an early reference implementation (version 0.1.0), suitable for learning and
 prototyping. The rule-based pipeline is complete and tested. A language model can be
-connected, and a first small trial with a real model worked. **Nothing has been tested on
-real faults or live network data, so it is not ready for production use.**
+connected, and a first small trial with a real model worked. A
+[first run on real measurements](#first-run-on-real-measurements) from a 5G testbed showed clear
+weaknesses: congestion and jamming were not recognized. **It is not ready for production use.**
 
 ### Work Items
 
@@ -165,10 +170,10 @@ Last updated: 27 December 2026.
 
 ✅ Done · 🟡 Partly done · ❌ Not done
 
-"Done" means built, documented and covered by automated tests with made-up data. It does
+"Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 23 done, 1 partly done, 10 not done.
+**Overview:** 24 done, 3 partly done, 7 not done.
 
 **Pipeline**
 
@@ -179,7 +184,7 @@ not mean proven on a real network.
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
 | Added checks R1 to R50 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
 | [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 60 listed causes have a check, but some need data that is rarely collected |
-| Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb |
+| Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb. The [testbed data](#first-run-on-real-measurements) is too narrow to tune them |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
@@ -189,7 +194,7 @@ not mean proven on a real network.
 | Links between connected cells | ✅ Done | Worked out from [shared sites, shared links and neighbor lists](#input-format), or supplied by you |
 | Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood: the [small models tried](#using-a-language-model) were wrong too often. A more capable model is needed |
 | Live data feeds | ✅ Done | `--follow` reads a continuous stream |
-| Import from vendor systems | ❌ Not done | Counter names must be mapped to this project's fields first |
+| Import from vendor systems | ✅ Done | [CSV tables and 3GPP XML files](#importing-vendor-files), with a mapping file for the counter names. Not tried with a real vendor export |
 
 **LLM and the paper's experiments**
 
@@ -200,11 +205,11 @@ not mean proven on a real network.
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
 | Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 58 made-up cases |
-| Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells to count false alarms |
+| Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. `rca-evaluate` can already count false alarms |
 | Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
-| Evaluation on TelecomTS | ❌ Not done | [Open data](https://huggingface.co/datasets/AliMaatouk/TelecomTS), but its faults, such as jamming, do not appear to match this project's causes |
+| Evaluation on TelecomTS | 🟡 Partly done | The checks ran on its [real measurements](#first-run-on-real-measurements). It has no matching cause codes, so there is no accuracy. Its synthetic faults and questions were not used |
 | Baselines from the paper | ❌ Not done | Need the same data and models |
 | Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
 
@@ -212,12 +217,12 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 330 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 358 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
 | Paper summary with all figures | ✅ Done | |
-| Publishing to PyPI or a container registry | ❌ Not done | Needs the owner's accounts; build locally for now |
+| Publishing to PyPI or a container registry | 🟡 Partly done | A [workflow](.github/workflows/release.yml) publishes the Docker image to GitHub when a version tag is pushed. Nothing has been published yet, and PyPI needs an account |
 
 **Next steps, in order**
 
@@ -607,6 +612,7 @@ rca-pipeline path/to/evidence.json --incident-id my-incident
 | `--incident-id NAME` | Name shown in the report |
 | `--ordered` | Follow the [paper's decision path](#the-decision-path): the first positive check settles the cause. By default every check runs and several causes can compete |
 | `--combine` | Treat all records as one incident instead of separating them by entity and time |
+| `--mapping FILE` | Read a [CSV or 3GPP XML export](#importing-vendor-files) |
 | `--config FILE` | Use a settings file, such as [`pipeline.yaml`](configs/pipeline.yaml) |
 | `--knowledge FOLDER` | Search your own `.md` and `.txt` files, such as site guides or past incident reports, and list the matching passages for each cause |
 | `--llm-config FILE` | Also ask a [language model](#using-a-language-model) |
@@ -751,7 +757,44 @@ data does not fire:
 For M5 and M7, put the serving and neighbor values in the same record. Other
 attributes, such as azimuth, are stored but only compared with a planned value, if there is one.
 
-**How imperfect data is handled**
+### Importing Vendor Files
+
+`--mapping` reads files that other systems export, without converting them first:
+
+```bash
+rca-pipeline export.csv --mapping my-mapping.yaml
+```
+
+| File | Read as |
+|---|---|
+| `.xml`, `.xml.gz` | 3GPP measurement file, as defined in TS 32.435. Values marked as suspect are skipped, and counters of one cell and period are joined |
+| Anything else, also with `.gz` | Table with a header line, such as CSV |
+
+Every vendor names its counters differently, so the mapping file says which column fills
+which field. It can also change units and work out rates:
+
+```yaml
+entity_column: Cell Name
+timestamp_column: Time
+timezone: Europe/Berlin
+layer: [physical, mac]
+fields:
+  prb_utilization_pct: DL PRB Usage
+  dl_bler_pct: {column: DL BLER, scale: 100}
+  handover_failure_pct: {column: HO Failures, divide_by: HO Attempts, scale: 100}
+```
+
+Start from one of these files:
+
+- [csv-example.yaml](configs/import/csv-example.yaml) shows every setting for tables.
+- [3gpp-example.yaml](configs/import/3gpp-example.yaml) uses counter names from TS 28.552. Your
+  equipment may use others.
+- [telecomts.yaml](configs/import/telecomts.yaml) reads a public dataset.
+
+A column that is missing in the file is logged. A misspelled field name of this project is not
+noticed, so check that the expected checks appear in the report.
+
+### Imperfect Data
 
 - Records without a required field, or with an invalid timestamp, are skipped with a
   logged warning.
@@ -782,7 +825,7 @@ paper's order.
 | M7 | Faster neighboring cell | `neighbor_throughput_mbps` is above `downlink_throughput_mbps` | The UE is not on the best available cell | Physical |
 | M8 | Transport-layer bottleneck | Transport evidence appears alongside another layer | The radio link may be fine, but traffic is held up behind it | Transport |
 | R1 | Low SINR | Average `serving_ss_sinr_db` is below 0 | The signal is weak compared with interference and noise, so data must be sent slowly | Physical |
-| R2 | High block error rate | Average `dl_bler_pct` is above 20 | Failed blocks are sent again, which uses up capacity | MAC/RLC |
+| R2 | High block error rate | Average `dl_bler_pct` is above 20, leaving out records with `prb_utilization_pct` below 1 | Failed blocks are sent again, which uses up capacity | MAC/RLC |
 | R3 | Low MIMO rank | Average `mimo_rank` is below 1.5 | Fewer data streams are sent in parallel | Physical |
 | R4 | High VSWR | `vswr` is above 1.5 | Power is reflected by a damaged cable, connector or antenna | Physical |
 | R5 | Radio link failures | `rlf_count` is 3 or more | The phone must connect again each time | RRC |
@@ -898,8 +941,9 @@ evidence next to a radio problem" (M8), is a prompt to look at the transport net
 cause, so it was removed.
 
 > **A check is not proof that a cause can be found in practice.** Each one needs its own
-> data, and ordinary cell counters do not include everything. The checks have only been
-> tested with made-up cases.
+> data, and ordinary cell counters do not include everything. Most checks have only been
+> tested with made-up cases, and R7 missed the congestion in a
+> [run on real measurements](#first-run-on-real-measurements).
 
 | Data source | Needed for |
 |---|---|
@@ -1207,6 +1251,45 @@ The bundled file has 58 made-up cases, each with one obvious fault. The pipeline
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
+Use the label `healthy` for cases without a fault. The command then also counts false alarms:
+healthy cases for which it named a cause.
+
+### First Run on Real Measurements
+
+[TelecomTS](https://huggingface.co/datasets/AliMaatouk/TelecomTS) is an open dataset recorded
+on a 5G testbed. Its raw measurements were split into periods of 12.8 seconds. Only three of its
+columns match this project's fields: signal strength, block errors and resource block use. Of the
+58 checks, only R2, R6 and R7 could therefore be tested.
+
+| Condition | Periods | No cause found | R2 block errors | R6 weak signal | R7 overloaded |
+|---|---|---|---|---|---|
+| Normal, zone A | 2343 | 2261 | 82 | 0 | 0 |
+| Normal, zone B | 2343 | 862 | 271 | 1435 | 0 |
+| Normal, zone C | 2343 | 4 | 310 | 2337 | 0 |
+| Moving user | 234 | 7 | 110 | 225 | 0 |
+| Congested, all zones | 702 | 695 | 3 | 5 | **0** |
+| Jammer on | 223 | **223** | 0 | 0 | 0 |
+| Jammer off, same recording | 11 | 10 | 1 | 0 | 0 |
+
+A period can have several causes.
+
+- **Congestion was missed every time.** R7 expects more than 90% of the resource blocks to be in
+  use, but the average never exceeded 61%. Normal downloads reached the same level, so a lower
+  limit would only cause false alarms. Other data, such as the number of users, is needed.
+- **Jamming was missed every time.** The data has no measurement of uplink interference, which
+  R9 and R49 need.
+- **Weak signal was reported in normal periods.** The signal in zones B and C really was often below
+  the limit of -110 dBm, but the dataset counts this as normal. A weak signal is not always a fault.
+- **One weakness was fixed.** Almost idle periods showed block error rates of up to 100%, because
+  hardly any blocks were sent. R2 now ignores records with less than 1% resource block use.
+
+This is one small testbed, not an operator's network, and no accuracy can be computed from it.
+To repeat the run, which downloads about 140 MB with `curl`:
+
+```bash
+python scripts/evaluate_telecomts.py telecomts-data --download
+```
+
 ## Extending the Pipeline
 
 **Change the settings without code.** Copy [`pipeline.yaml`](configs/pipeline.yaml),
@@ -1407,7 +1490,8 @@ design goals; they have not been measured in a live network.
   Without these, related incidents are not linked.
 - Some checks, such as R48 to R50, need detailed measurements that many networks do not
   collect.
-- Its accuracy has not been measured on real or benchmark data.
+- Its accuracy has not been measured on real or benchmark data. In a
+  [first run on testbed data](#first-run-on-real-measurements), it missed congestion and jamming.
 
 ## Technical Debt
 
@@ -1416,12 +1500,15 @@ design goals; they have not been measured in a live network.
 | Issue | Effect |
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
-| Tests use made-up and sample data only | Real data may reveal other problems |
+| Automated tests use made-up and sample data only | Real data may reveal other problems, as the [first run](#first-run-on-real-measurements) did |
+| Congestion is judged by resource block use alone | It is missed if the busy cell stays below the limit |
 
 **Recently fixed**
 
 | Issue | Fix |
 |---|---|
+| Block errors of an almost idle cell counted as a fault | Ignored below 1% resource block use |
+| Vendor files had to be converted by hand | CSV and 3GPP XML files are read with a mapping file |
 | Connections between cells had to be supplied | Also worked out from sites, links and neighbor lists |
 | Several sources of interference could not be told apart | Separate checks, R47 to R50 |
 | Checks that describe the same fault lowered each other's score | They now [support each other](#understanding-the-output) |
@@ -1444,7 +1531,7 @@ design goals; they have not been measured in a live network.
 
 The [next steps](#work-items) come first. After those:
 
-1. Read exports from vendor systems directly
+1. Recognize congestion from the number of users and the speed for each user
 2. Understand free text in tickets, with a more capable language model
 3. Compare interference between sites, for example to confirm ducting
 4. Learn from operator feedback, and test hypotheses with simulators or network tools
@@ -1460,7 +1547,7 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   checks and evidence behind it, and nothing is verified without a measurement. A language
   model can take part, but the rules check its choice.
 - **What it does not show yet:** how accurate it is. It has not been measured on real or
-  benchmark data, small language models made many mistakes in first trials, and SEKA-FT has
+  benchmark data, a first run on testbed measurements missed congestion and jamming, small language models made many mistakes in first trials, and SEKA-FT has
   not been trained here. The paper's strong results belong to the paper's model, not to this
   code.
 - **What comes next:** measuring accuracy on real incidents and on TeleLogs. That result should decide whether
@@ -1473,7 +1560,9 @@ decision.
 
 ```text
 LLM-enabled-RCA-for-RAN/
-├── .github/workflows/ci.yml      # CI: tests and smoke runs
+├── .github/workflows/
+│   ├── ci.yml                    # CI: tests and smoke runs
+│   └── release.yml               # Publishes the Docker image for a version tag
 ├── README.md
 ├── LICENSE
 ├── Dockerfile                    # Command image and full project image
@@ -1483,6 +1572,7 @@ LLM-enabled-RCA-for-RAN/
 ├── requirements.txt
 ├── configs/
 │   ├── pipeline.yaml             # Pipeline settings with their default values
+│   ├── import/                   # Mappings for CSV and 3GPP XML files
 │   └── llm/default.yaml          # Language model connection; paper's training settings
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
@@ -1494,11 +1584,14 @@ LLM-enabled-RCA-for-RAN/
 ├── notebooks/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
-│   └── run_pipeline.sh           # Run the pipeline from the command line
+│   ├── run_pipeline.sh           # Run the pipeline from the command line
+│   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
 │   └── ran_rca/                  # Python package
 │       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
+│       │   ├── normalizer.py     # Turns records into evidence
+│       │   └── importer.py       # Reads CSV and 3GPP XML files
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       │   ├── correlator.py     # Groups evidence by entity and time
 │       │   └── topology.py       # Works out which entities are connected
@@ -1532,6 +1625,7 @@ LLM-enabled-RCA-for-RAN/
 └── tests/
     ├── fixtures/                 # Sample evidence data
     ├── test_ingestion.py         # Data ingestion
+    ├── test_importer.py          # CSV and 3GPP XML files
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification
@@ -1593,6 +1687,8 @@ before opening a pull request, and add tests for any change in behavior. The
 - **The paper and SEKA-FT:** Hao Zhou, Mandar Kulkarni, Hao Chen, Yan Xin and Charlie
   (Jianzhong) Zhang, Samsung Research America. If you use their method or results,
   please cite [their paper](https://arxiv.org/abs/2609.02805).
+- **The TelecomTS dataset:** Austin Feng and others, released under the MIT license. It is
+  described in [their paper](https://arxiv.org/abs/2510.06063) and is not included here.
 
 ## License
 

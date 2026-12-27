@@ -1,0 +1,19 @@
+# Author: Rajib Dash
+# Reads 3GPP measurement files (XML, TS 32.435):
+#   rca-pipeline measurements.xml --mapping configs/import/3gpp-example.yaml
+# The counter names are from 3GPP TS 28.552 version 18.5.0. Equipment may use
+# other names and units, so compare them with your vendor's documentation.
+
+# Take the cell from names such as "GNBDUFunction=1,NRCellDU=5".
+entity_pattern: "NRCell(?:DU|CU)=([^,]+)$"
+layer: [physical, mac, rrc]
+source: 3gpp_pm
+fields:
+  prb_utilization_pct: RRU.PrbDl
+  downlink_throughput_mbps: {column: DRB.UEThpDl, scale: 0.001}  # From kbit/s
+  # Share of handovers that did not succeed: 100 - 100 * successes / requests.
+  handover_failure_pct:
+    column: MM.HoExeInterSucc
+    divide_by: MM.HoExeInterReq
+    scale: -100
+    offset: 100

@@ -43,6 +43,8 @@ class DiagnosticThresholds:
     # not values from the paper.
     low_sinr_db: float = 0.0
     high_bler_pct: float = 20.0
+    #: The block error rate is ignored if fewer resource blocks are in use.
+    min_prb_for_bler_pct: float = 1.0
     low_mimo_rank: float = 1.5
     high_vswr: float = 1.5
     frequent_rlf_count: int = 3

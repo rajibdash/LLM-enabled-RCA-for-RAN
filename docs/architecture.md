@@ -62,6 +62,8 @@ topology/config dumps, tickets, engineering parameters) into `Evidence`
 objects with a consistent schema. This is the "Input Layer" from the
 design document (Section 7.1): it deliberately tolerates missing/partial
 fields by skipping unparsable records rather than failing the whole batch.
+`importer.py` first turns CSV tables and 3GPP XML measurement files (TS 32.435) into such
+records, using a mapping file from `configs/import/`.
 
 ### `src/ran_rca/correlation`
 
@@ -143,7 +145,8 @@ prepares data only; no model is trained here.
 The measures used in the paper's case study: accuracy, macro-F1, accuracy per
 cause, decision-path consistency, 95% confidence intervals, the exact McNemar and
 paired permutation tests, and Holm–Bonferroni correction. `benchmark.py` applies accuracy
-and macro-F1 to labeled cases and is used by the `rca-evaluate` command.
+and macro-F1 to labeled cases, counts false alarms on healthy ones, and is used by the
+`rca-evaluate` command.
 
 ### Live feeds
 

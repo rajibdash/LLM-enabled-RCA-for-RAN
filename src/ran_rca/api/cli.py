@@ -13,6 +13,7 @@ from ran_rca.api.config import PipelineConfig, load_config
 from ran_rca.api.live import LiveMonitor, follow
 from ran_rca.api.pipeline import run_incidents, run_pipeline
 from ran_rca.common.models import RCAResult
+from ran_rca.ingestion.importer import import_file, load_mapping
 from ran_rca.llm.client import ChatClient, load_llm_settings
 from ran_rca.reasoning.engine import ReasoningEngine
 
@@ -151,6 +152,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Keep reading JSON Lines from standard input and report each time a diagnosis changes.",
     )
+    parser.add_argument(
+        "--mapping",
+        metavar="FILE",
+        help="Read a CSV or 3GPP XML export. This YAML file, such as "
+        "configs/import/csv-example.yaml, says which column fills which field.",
+    )
     add_engine_options(parser)
     parser.add_argument("--json", action="store_true", help="Print the result as JSON.")
     args = parser.parse_args(argv)
@@ -160,12 +167,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.follow and (args.combine or args.llm_config):
         parser.error("--follow cannot be used with --combine or --llm-config")
 
+    if args.mapping and args.input == "-":
+        parser.error("--mapping needs a file, not standard input")
+
     config, engine = read_engine_options(parser, args)
     if args.follow:
         monitor = LiveMonitor(args.incident_id, engine, config.scoring, config.time_window)
         return _follow_input(monitor, args.json)
     try:
-        records = _load_records(args.input)
+        mapping = load_mapping(args.mapping) if args.mapping else None
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot use mapping file {args.mapping}: {exc}")
+    try:
+        records = import_file(args.input, mapping) if mapping else _load_records(args.input)
     except (OSError, ValueError) as exc:
         parser.error(f"cannot read {args.input}: {exc}")
 

@@ -43,3 +43,13 @@ def test_bad_case_files_are_rejected(tmp_path, text):
     path.write_text(text)
     with pytest.raises(ValueError):
         load_cases(str(path))
+
+
+def test_false_alarms_are_counted(tmp_path, capsys):
+    """A healthy case is right without a cause, and a false alarm with one."""
+    path = tmp_path / "cases.jsonl"
+    path.write_text("\n".join([_line("healthy", records=[]), _line("healthy"), _line("M4")]))
+    assert evaluate_cli.main([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "False alarms: 1 of 2 healthy cases (M4: 1)" in out
+    assert "Accuracy:  0.667" in out and "Undecided: 0" in out

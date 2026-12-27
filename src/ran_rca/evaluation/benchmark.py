@@ -5,10 +5,14 @@ A case file has one JSON object per line, with the correct cause as
 ``label`` and records in the pipeline's usual input format::
 
     {"id": "case-1", "label": "M3", "records": [...]}
+
+The label ``healthy`` marks a case without a fault. Any cause found there is
+a false alarm.
 """
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,7 +24,9 @@ from ran_rca.validation.validator import ScoringSettings
 
 #: What a case counts as if the pipeline names no cause.
 UNDECIDED = "M0"
-_LABELS = {cause[0] for cause in CHECK_TO_CAUSE.values()}
+#: Label of a case without a fault.
+HEALTHY = "healthy"
+_LABELS = {cause[0] for cause in CHECK_TO_CAUSE.values()} | {HEALTHY}
 
 
 @dataclass
@@ -65,11 +71,21 @@ def evaluate(
     labels = [case.label for case in cases]
     tops = [run_pipeline(c.records, c.case_id, engine, scoring).top_hypothesis for c in cases]
     predictions = [top.code if top else UNDECIDED for top in tops]
+    # Naming no cause is the right answer for a healthy case.
+    predictions = [
+        HEALTHY if (label, code) == (HEALTHY, UNDECIDED) else code
+        for label, code in zip(labels, predictions, strict=True)
+    ]
+    alarms = Counter(
+        code for label, code in zip(labels, predictions, strict=True) if label == HEALTHY != code
+    )
     return {
         "cases": len(cases),
         "accuracy": metrics.accuracy(labels, predictions),
         "macro_f1": metrics.macro_f1(labels, predictions),
         "undecided": predictions.count(UNDECIDED),
+        "healthy_cases": labels.count(HEALTHY),
+        "false_alarms": dict(sorted(alarms.items())),
         "verified": sum(bool(top and top.verified) for top in tops),
         "accuracy_by_cause": metrics.accuracy_by_cause(labels, predictions),
         "wrong": [

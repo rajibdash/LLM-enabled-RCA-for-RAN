@@ -370,3 +370,20 @@ def test_busy_neighbors_explain_poor_quality_only_with_a_strong_signal(signal, l
     """A weak signal or idle neighbors point elsewhere."""
     row = {"serving_ss_rsrp_dbm": signal, "serving_ss_sinr_db": -4, "neighbor_prb_utilization_pct": load}
     assert ("R47" in [h.code for h in _diagnose(row)]) is found
+
+
+def test_block_errors_of_an_idle_cell_are_ignored():
+    """With almost no traffic, a high error rate means nothing."""
+
+    def fired(*rows):
+        """Run the check on records with an error rate and a load."""
+        records = [
+            {"entity_id": "c", "timestamp": i, "dl_bler_pct": rate, "prb_utilization_pct": load}
+            for i, (rate, load) in enumerate(rows)
+        ]
+        return run_pipeline(records).ranked_hypotheses[0].checks.get("bler_check")
+
+    assert fired((100, 0.1)) is None  # Nothing can be said
+    assert fired((100, 0.1), (5, 40)) is False
+    assert fired((0, 0.1), (30, 40)) is True
+    assert fired((30, None)) is True  # Load unknown

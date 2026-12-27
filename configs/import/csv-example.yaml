@@ -1,0 +1,17 @@
+# Author: Rajib Dash
+# Every setting for reading a table:
+#   rca-pipeline export.csv --mapping my-mapping.yaml
+# Replace the column names on the right with those of your export.
+
+entity_column: Cell Name             # or "entity_id: cell-1" for a file about one cell
+timestamp_column: Time
+timestamp_format: "%d.%m.%Y %H:%M"   # leave out for times such as 2026-01-31T14:00
+timezone: Europe/Berlin              # of times that do not state a zone; UTC if left out
+delimiter: ";"
+skip_lines: 0                        # lines above the header
+layer: [physical, mac]
+source: oss_export
+fields:
+  prb_utilization_pct: DL PRB Usage
+  dl_bler_pct: {column: DL BLER, scale: 100}   # from a share (0 to 1) to percent
+  handover_failure_pct: {column: HO Failures, divide_by: HO Attempts, scale: 100}

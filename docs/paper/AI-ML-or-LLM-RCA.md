@@ -510,6 +510,7 @@ LLM-enabled-RCA-for-RAN/
 ├── requirements.txt
 ├── configs/
 │   ├── pipeline.yaml             # Pipeline settings with their default values
+│   ├── import/                   # Mappings for CSV and 3GPP XML files
 │   └── llm/default.yaml          # Language model connection; paper's training settings
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
@@ -521,11 +522,14 @@ LLM-enabled-RCA-for-RAN/
 ├── notebooks/
 │   └── experiments.ipynb         # Lightweight experimentation notebook
 ├── scripts/
-│   └── run_pipeline.sh           # Run the pipeline from the command line
+│   ├── run_pipeline.sh           # Run the pipeline from the command line
+│   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
 │   └── ran_rca/                  # Python package
 │       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
+│       │   ├── normalizer.py     # Turns records into evidence
+│       │   └── importer.py       # Reads CSV and 3GPP XML files
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       │   ├── correlator.py     # Groups evidence by entity and time
 │       │   └── topology.py       # Works out which entities are connected
@@ -559,6 +563,7 @@ LLM-enabled-RCA-for-RAN/
 └── tests/
     ├── fixtures/                 # Sample evidence data
     ├── test_ingestion.py         # Data ingestion
+    ├── test_importer.py          # CSV and 3GPP XML files
     ├── test_correlation.py       # Correlation across evidence
     ├── test_reasoning.py         # Root cause reasoning
     ├── test_validation.py        # Evidence-grounded verification

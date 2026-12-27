@@ -14,6 +14,7 @@ thresholds:
   # Checks that are not in the paper. Rules of thumb; tune for your network.
   low_sinr_db: 0                 # average below this
   high_bler_pct: 20              # average above this, in percent
+  min_prb_for_bler_pct: 1        # ignore block errors if the load is below this
   low_mimo_rank: 1.5             # average below this
   high_vswr: 1.5                 # any value above this
   frequent_rlf_count: 3          # radio link failures, this many or more

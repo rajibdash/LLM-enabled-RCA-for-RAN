@@ -42,7 +42,6 @@ class _Limit(NamedTuple):
 # value is enough. Values outside the valid range are placeholders or errors.
 _LIMITS = (
     _Limit("sinr_check", "serving_ss_sinr_db", mean, "below", "low_sinr_db"),
-    _Limit("bler_check", "dl_bler_pct", mean, "above", "high_bler_pct", _PERCENT),
     _Limit("rank_check", "mimo_rank", mean, "below", "low_mimo_rank", (1, 64)),
     _Limit("vswr_check", "vswr", max, "above", "high_vswr", (1, math.inf)),
     _Limit("rlf_check", "rlf_count", max, "at least", "frequent_rlf_count"),
@@ -112,6 +111,7 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
         if states := truth_values(group, attribute):
             found.append((check, any(states)))
     found += [
+        ("bler_check", _many_block_errors(group, thresholds)),
         ("link_adaptation_check", _slow_despite_good_signal(group, "dl_mcs", thresholds.low_mcs, thresholds)),
         ("cqi_check", _slow_despite_good_signal(group, "cqi", thresholds.low_cqi, thresholds)),
         ("split_check", _slow_despite_good_signal(
@@ -157,6 +157,20 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
 def _values(group: EvidenceGroup, key: str, low: float = 0.0, high: float = math.inf) -> list[float]:
     """Collect the numbers of one attribute that lie in the valid range."""
     return [v for v in numeric_values(group, key) if low <= v <= high]
+
+
+def _many_block_errors(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Average the block error rate over the records with traffic.
+
+    An almost idle cell sends so few blocks that the rate says nothing: real
+    measurements show up to 100% there. Without load data, all records count.
+    """
+    rates = []
+    for evidence in group.evidences:
+        load = _one(evidence, "prb_utilization_pct")
+        if not load or load[0] >= thresholds.min_prb_for_bler_pct:
+            rates += [rate for rate in _one(evidence, "dl_bler_pct") if 0 <= rate <= 100]
+    return mean(rates) > thresholds.high_bler_pct if rates else None
 
 
 def _slow_despite_good_signal(

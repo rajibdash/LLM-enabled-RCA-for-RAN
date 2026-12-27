@@ -1,0 +1,40 @@
+# Publishes the command image to the GitHub container registry. Runs only when
+# a version tag such as v0.1.0 is pushed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Publish Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the package version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+
+      - name: Build and test
+        run: |
+          docker build -t ran-rca-project --target project .
+          docker run --rm ran-rca-project
+          docker build -t ran-rca .
+          docker run --rm ran-rca | grep -q "Root cause candidate M3"
+
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ran-rca"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag ran-rca "$image:${GITHUB_REF_NAME#v}"
+          docker tag ran-rca "$image:latest"
+          docker push "$image:${GITHUB_REF_NAME#v}"
+          docker push "$image:latest"
