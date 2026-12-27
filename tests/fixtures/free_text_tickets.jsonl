@@ -1,0 +1,35 @@
+{"part": "tuning", "causes": ["M2"], "text": "The phone hops from sector to sector every few seconds"}
+{"part": "tuning", "causes": ["R19", "R38", "R40", "R41"], "text": "The fibre behind the site was cut by an excavator"}
+{"part": "tuning", "causes": ["M3"], "text": "After the maintenance visit the panel is aimed at the ground right below the mast"}
+{"part": "tuning", "causes": ["M1", "R7", "R8"], "text": "Too many people at the stadium are sharing the available capacity"}
+{"part": "tuning", "causes": ["M4"], "text": "Customer complains only while driving on the motorway at 130"}
+{"part": "tuning", "causes": ["M6", "R20"], "text": "Customers 12 km away are still on this cell"}
+{"part": "tuning", "causes": [], "text": "Ticket closed, customer reports everything is fine"}
+{"part": "tuning", "causes": ["R34"], "text": "The cabinet door was hot to touch and the air conditioning had stopped"}
+{"part": "tuning", "causes": ["R35"], "text": "The village had a blackout and the site ran until the batteries were empty"}
+{"part": "tuning", "causes": ["R36"], "text": "Since last night's new release the node restarts every hour"}
+{"part": "tuning", "causes": ["R43"], "text": "The customer has used up the monthly data allowance"}
+{"part": "tuning", "causes": [], "text": "Please send the invoice to the new address"}
+{"part": "tuning", "causes": ["R4", "R15", "R33"], "text": "Technician found water inside the feeder connector"}
+{"part": "tuning", "causes": ["R10"], "text": "The satellite clock receiver on the roof has been dead since Monday"}
+{"part": "tuning", "causes": ["R6", "R46"], "text": "No bars at all in the basement car park"}
+{"part": "test", "causes": ["M2"], "text": "Handset keeps flipping back and forth between two masts"}
+{"part": "test", "causes": ["R19", "R38", "R41"], "text": "The radio relay to the hub drops whenever it pours"}
+{"part": "test", "causes": ["M3"], "text": "Rigger set the antenna pointing much too steeply towards the street"}
+{"part": "test", "causes": ["M1", "R7", "R8"], "text": "The cell is jammed with visitors every evening during the festival"}
+{"part": "test", "causes": ["M4"], "text": "Trouble only on board the express train"}
+{"part": "test", "causes": ["R16"], "text": "The site looks healthy but nobody has used it since midnight"}
+{"part": "test", "causes": [], "text": "Customer asked for the opening hours of the shop"}
+{"part": "test", "causes": ["R34"], "text": "Ventilator broken, unit reached 95 degrees"}
+{"part": "test", "causes": ["R35"], "text": "Electricity was cut in the area and the generator did not start"}
+{"part": "test", "causes": ["R36"], "text": "Everything became slow right after the patch was installed"}
+{"part": "test", "causes": ["R43"], "text": "Subscriber is on the cheapest plan which is capped at 10 megabits"}
+{"part": "test", "causes": [], "text": "Routine inspection done, nothing to report"}
+{"part": "test", "causes": ["R4", "R15", "R33"], "text": "One of the coax cables was chewed by rodents"}
+{"part": "test", "causes": ["R12"], "text": "The new site was never added to the list of adjacent cells"}
+{"part": "test", "causes": ["R45"], "text": "The user has an old handset that only supports slow speeds"}
+{"part": "test", "causes": ["R6", "R46"], "text": "Farm in the valley behind the hill gets almost no signal"}
+{"part": "test", "causes": ["R21"], "text": "The cables for the north and south antennas were mixed up"}
+{"part": "test", "causes": ["R17"], "text": "Second carrier is put to sleep at night to cut the electricity bill"}
+{"part": "test", "causes": [], "text": "Speed test today was excellent, 900 megabits"}
+{"part": "test", "causes": ["R42"], "text": "The gateway in the data centre could not keep up with the traffic"}

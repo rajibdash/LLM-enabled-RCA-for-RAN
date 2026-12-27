@@ -527,9 +527,11 @@ LLM-enabled-RCA-for-RAN/
 │       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
+│       │   ├── correlator.py     # Groups evidence by entity and time
+│       │   └── topology.py       # Works out which entities are connected
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
-│       │   ├── entries.py        # More built-in entries, for R20 to R45
+│       │   ├── entries.py        # More built-in entries, for R20 to R50
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
@@ -567,7 +569,8 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R45
+    ├── test_added_checks.py      # Checks R1 to R50
+    ├── test_topology.py          # Links between connected cells
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

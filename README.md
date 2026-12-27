@@ -79,6 +79,7 @@ idea.
 | 25 Dec 2026 | Rebuilt as the `ran_rca` package, with CI, Docker images, all of the paper's figures and the paper's decision path |
 | 25 Dec 2026 | Several layers per record, optional language model, document search and accuracy measurement |
 | 25 Dec 2026 | Live feeds, a list of 61 causes of throughput drop, and 45 more checks (R1 to R45) |
+| 27 Dec 2026 | Connections between cells worked out from ordinary records, five more checks (R46 to R50), and a test of small language models on free-text tickets |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -160,14 +161,14 @@ real faults or live network data, so it is not ready for production use.**
 
 ### Work Items
 
-Last updated: 25 December 2026.
+Last updated: 27 December 2026.
 
 ✅ Done · 🟡 Partly done · ❌ Not done
 
 "Done" means built, documented and covered by automated tests with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 21 done, 3 partly done, 10 not done.
+**Overview:** 23 done, 1 partly done, 10 not done.
 
 **Pipeline**
 
@@ -176,17 +177,17 @@ not mean proven on a real network.
 | Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
 | Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
-| Added checks R1 to R45 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
-| [Causes of throughput drop](#causes-of-throughput-drop) | 🟡 Partly done | 55 of 61 listed causes have a check; 6 look alike in the data and only get a hint |
+| Added checks R1 to R50 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
+| [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 60 listed causes have a check, but some need data that is rarely collected |
 | Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
-| Knowledge base | ✅ Done | 52 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
+| Knowledge base | ✅ Done | 57 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
-| Links between connected cells | 🟡 Partly done | Uses connections you supply; it does not discover them |
-| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood, and the [small model tried](#using-a-language-model) did not help |
+| Links between connected cells | ✅ Done | Worked out from [shared sites, shared links and neighbor lists](#input-format), or supplied by you |
+| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood: the [small models tried](#using-a-language-model) were wrong too often. A more capable model is needed |
 | Live data feeds | ✅ Done | `--follow` reads a continuous stream |
 | Import from vendor systems | ❌ Not done | Counter names must be mapped to this project's fields first |
 
@@ -198,9 +199,9 @@ not mean proven on a real network.
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
-| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 53 made-up cases |
+| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 58 made-up cases |
 | Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells to count false alarms |
-| Larger or trained language model | ❌ Not done | Only a small untrained model was tried, and it was often wrong |
+| Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
 | Evaluation on TelecomTS | ❌ Not done | [Open data](https://huggingface.co/datasets/AliMaatouk/TelecomTS), but its faults, such as jamming, do not appear to match this project's causes |
@@ -211,7 +212,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 300 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 330 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -528,7 +529,7 @@ flowchart LR
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
 | Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. Incidents of connected entities refer to each other. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport, and in your own documents if you supply a folder. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 53 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 58 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -584,7 +585,7 @@ Affected: cell-0
 Period: 2026-01-01T00:00:05+00:00 to 2026-01-01T00:00:10+00:00
 Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold
 Checks that fired: downtilt_check
-Checks that did not fire: speed_check, low_rb_check, handover_check, distance_check, interference_check, neighbor_check, transport_check, sinr_check, coverage_check, low_tilt_check, pci_confusion_check, overlap_check
+Checks that did not fire: speed_check, low_rb_check, handover_check, distance_check, interference_check, neighbor_check, transport_check, sinr_check, coverage_check, low_tilt_check, pci_confusion_check, overlap_check, blocked_path_check
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
@@ -698,9 +699,14 @@ one record per line. See
 - Records of type `configuration`, `topology` and `engineering_parameter` describe
   settings that stay in force. The latest value is used for every later incident of
   that entity.
-- If a record names other entities in `connected_to`, such as
-  `"connected_to": ["link-7"]`, incidents of those entities at about the same time are
-  listed as related. They are still diagnosed separately.
+- Incidents of connected entities at about the same time are listed as related, with the
+  reason. They are still diagnosed separately. Entities count as connected if:
+  - one names the other in `connected_to`, such as `"connected_to": ["link-7"]`
+  - both name the same third entity in `connected_to`, such as a shared link
+  - they have the same `site_id` or `serving_gnodeb_id`
+  - the `serving_pci` of one is in the `neighbor_pcis` of the other. PCIs are reused across
+    a network, so a PCI that several entities in the data use is ignored. If your data
+    covers distant regions, a match can still be wrong
 - If records from different entities belong together, such as a cell and the transport
   link behind it, use `--combine` to diagnose them as one incident.
 
@@ -738,7 +744,9 @@ data does not fire:
 | `energy_saving_active` | `true` or `false` | R17 |
 | `planned_` and a setting's name | As the setting | R18 |
 | `backhaul_packet_loss_pct`, `backhaul_utilization_pct` | Percent | R19 |
-| Fields for R20 to R45 | The unit is at the end of each name | See [Diagnostic Checks](#diagnostic-checks) |
+| `site_id`, `serving_gnodeb_id` | Name or number | Links between cells of one site |
+| `ul_interference_by_symbol_dbm` | List of dBm values, one per uplink symbol in time order, at least 6 | R49, R50 |
+| Other fields for R20 to R50 | The unit is at the end of each name | See [Diagnostic Checks](#diagnostic-checks) |
 
 For M5 and M7, put the serving and neighbor values in the same record. Other
 attributes, such as azimuth, are stored but only compared with a planned value, if there is one.
@@ -760,7 +768,7 @@ M1 to M7 follow the paper's example case. The
 explanations in the "why" column are general radio knowledge, not statements from the
 paper. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
-M8 and R1 to R45. By default every check runs; use `--ordered` for the
+M8 and R1 to R50. By default every check runs; use `--ordered` for the
 paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
@@ -818,8 +826,13 @@ paper's order.
 | R43 | Subscription limit | `downlink_throughput_mbps` is at least 95% of `subscription_limit_mbps` | The user gets the speed that was paid for | Any |
 | R44 | Slow server or TCP problems | `server_delay_ms` is above 200, or `tcp_retransmission_pct` is above 2 | The problem is outside the mobile network | Service |
 | R45 | Phone limits | `ue_throttled` is `true`, or throughput is at least 95% of `ue_max_throughput_mbps` | The phone cannot go faster | Any |
+| R46 | Blocked signal path | Average `serving_ss_rsrp_dbm` is below -110 although `ue_distance_km` is at most 0.3 | A building or trees weaken the signal | Physical |
+| R47 | Busy neighbor cells | Average `serving_ss_rsrp_dbm` is -95 or more, average `serving_ss_sinr_db` is below 0, and average `neighbor_prb_utilization_pct` is above 70 | Neighbors on the same frequency drown out a strong signal | Physical |
+| R48 | Passive intermodulation | `ul_interference_dbm` rises and falls with `prb_utilization_pct` (correlation of 0.7 or more) and exceeds -105 | Bad connectors or rust turn the cell's own signal into interference | Physical |
+| R49 | External interference | Average `ul_interference_dbm` is above -105, does not follow the load (correlation within ±0.3), and neither R10 nor R50 fires | A jammer or illegal repeater disturbs the uplink | Physical |
+| R50 | Atmospheric ducting | In `ul_interference_by_symbol_dbm`, the first third is more than 6 dB above the last third, and the peak exceeds -105 | Late signals from distant cells hit the first uplink symbols | Physical |
 
-**R1 to R45 are this project's own**, with rules of thumb as limits. Tune them for your
+**R1 to R50 are this project's own**, with rules of thumb as limits. Tune them for your
 network in the [settings file](configs/pipeline.yaml). They appear in a report only if the
 value was measured, and `--ordered` leaves them out because they are not on the paper's
 path.
@@ -827,6 +840,16 @@ path.
 R1, R2, R3, R5, R6, R9, R11, R22, R23 and R30 are often effects of another fault. For example, too much downtilt lowers
 the SINR. They therefore rank below a root cause that was found and do not lower its score.
 If one of them is the only finding, look for what is behind it.
+
+**Telling interference apart (R47 to R50).** These checks look for patterns, so they need more
+data than R9. R48 and R49 need at least 6 records with both load and interference, in which
+the load varies by at least 20 percentage points. R49 also needs `sync_lost` and
+`ul_interference_by_symbol_dbm`, because it is only concluded once the other sources are
+ruled out. Without this data, only the general finding R9 appears. A pattern is a strong
+hint, not proof: confirm R48 with a PIM test and R49 with a spectrum analyzer.
+
+**Similar to a blocked path (R46).** Low transmit power and indoor users look the same in the
+data. Rule them out first.
 
 **Comparing with the plan (R18).** Add the planned value of any setting with `planned_` in
 front of its name. The report then names each setting that differs:
@@ -869,9 +892,10 @@ This is an overview of what can lower a cell's throughput. It is general radio n
 knowledge, not taken from the paper. It covers the usual causes but cannot be complete,
 because equipment and sites differ.
 
-The project has a check for 55 of these 61 causes. For the other 6, it gives a hint: it sees
-the effect but cannot tell which of several causes is behind it. The code shows which
-[check](#diagnostic-checks) is used.
+The project has a check for each of these 60 causes. The code shows which
+[check](#diagnostic-checks) is used. An earlier version listed 61, but one of them, "transport
+evidence next to a radio problem" (M8), is a prompt to look at the transport network and not a
+cause, so it was removed.
 
 > **A check is not proof that a cause can be found in practice.** Each one needs its own
 > data, and ordinary cell counters do not include everything. The checks have only been
@@ -879,7 +903,7 @@ the effect but cannot tell which of several causes is behind it. The code shows 
 
 | Data source | Needed for |
 |---|---|
-| Cell counters and drive tests | Most of M1 to M7, R1 to R16 and R20 to R32 |
+| Cell counters and drive tests | Most of M1 to M7, R1 to R16, R20 to R32 and R46 to R50 |
 | Planning data | R14, R18, R21 and R32 |
 | Equipment alarms and site monitoring | R10, R17, R28 and R33 to R37 |
 | Transport monitoring | M8, R19 and R38 to R41 |
@@ -896,7 +920,7 @@ bring the information together but do not find anything new.
 | Overshooting cell | M6 |
 | Too little downtilt | R20 |
 | Coverage holes, cell edge or indoor loss | R6 |
-| Blocking by buildings or trees | R6, as a hint only |
+| Blocking by buildings or trees | R46 |
 | Wrong azimuth or height | R18, if the plan is supplied |
 | Swapped sectors or feeders | R21 |
 | Low transmit or reference signal power | R18, if the plan is supplied |
@@ -909,13 +933,13 @@ bring the information together but do not find anything new.
 |---|---|
 | PCI collision (same PCI mod 30) | M5 |
 | Other PCI conflicts or confusion | R24 |
-| Neighbor cells on the same frequency under high load | R9, as a hint only |
+| Neighbor cells on the same frequency under high load | R47 |
 | Overlapping coverage (pilot pollution) | R25 |
 | TDD cells out of sync | R10 |
 | TDD cells with different uplink and downlink patterns | R18, if the plan is supplied |
-| Atmospheric ducting from distant cells | R9, as a hint only |
-| Passive intermodulation from bad connectors or rusty metal | R9, as a hint only |
-| External sources, such as jammers or illegal repeaters | R9, as a hint only |
+| Atmospheric ducting from distant cells | R50 |
+| Passive intermodulation from bad connectors or rusty metal | R48 |
+| External sources, such as jammers or illegal repeaters | R49 |
 
 **Capacity and scheduling**
 
@@ -978,7 +1002,6 @@ bring the information together but do not find anything new.
 
 | Cause | Detected by |
 |---|---|
-| Transport evidence next to a radio problem | M8, as a hint only |
 | Backhaul congestion or packet loss | R19 |
 | Backhaul delay or jitter | R38 |
 | Fronthaul errors or too little capacity | R39 |
@@ -1021,6 +1044,8 @@ not a probability.
 | Cell reaches too far | M6, R20, R25 |
 | Data rate does not follow the signal | R13, R29 |
 | Damaged antenna line or radio unit | R4, R15, R33 |
+| Bad connector | R4, R48 |
+| Neighbor cells disturb each other | R25, R47 |
 | Overheating, or a power problem, with a hardware alarm | R33 with R34 or R35 |
 | Carriers switched off | R14, R17 |
 | Slow link behind the site | R19, R38, R41 |
@@ -1138,12 +1163,28 @@ result was used.
 | Two cases with several supported causes | The model picked one of them, which was then listed first |
 | Ticket text telling the model what to answer | The model did not obey, but named another wrong cause. The final diagnosis was right |
 
-In another trial, seven tickets described a situation in everyday words, such as "the fibre
-was cut by an excavator". The model answered M6 to every one, and only one was M6. A model
-of this size cannot be relied on to read tickets.
 
 Some of its reasons were false, such as frequent handovers in a case without handover data.
 Treat a reason as a suggestion to check. This trial is far too small to measure accuracy.
+
+**Can a small model read free-text tickets?** Not reliably. In December 2026, two models were
+given [made-up tickets](tests/fixtures/free_text_tickets.jsonl) in everyday words, such as "the
+radio relay to the hub drops whenever it pours". They had to pick one of 57 cause names, or none
+(high speed and frequent handovers share a name).
+These are the results for the 20 test tickets, 3 of which describe no fault:
+
+| Method | Right | Wrong cause | Cause missed |
+|---|---|---|---|
+| This project's phrase search | 3 (only the tickets without a fault) | 0 | 17 |
+| Qwen2.5 1.5B | 12 | 7 | 1 |
+| Qwen2.5 3B | 11 | 7 | 2 |
+
+An answer counted as right if it was any cause that fits the ticket. On the
+15 other tickets, used while preparing the test, the 1.5B model got 4 right and the 3B model 9.
+In earlier trials with different tickets, asking for codes such as M6 instead of plain names
+gave at most 6 of 20 right. Because more than a third of the answers named
+a wrong cause, this was not built into the pipeline. The phrase search misses more but did not
+mislead. A larger model may do better; that has not been tested.
 
 ## Measuring Accuracy
 
@@ -1162,7 +1203,7 @@ It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It
 `--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
 rules with and without a language model.
 
-The bundled file has 53 made-up cases, each with one obvious fault. The pipeline gets
+The bundled file has 58 made-up cases, each with one obvious fault. The pipeline gets
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
@@ -1347,7 +1388,7 @@ design goals; they have not been measured in a live network.
 | Yes/no checks | Easy to read and audit | A value just under a threshold counts the same as a normal one |
 | Simple scoring penalties | Easy to follow by hand and to change | Not calibrated, so scores are not probabilities |
 | In-memory knowledge base | No database to set up; entries can come from the settings file | Does not scale to large document collections |
-| Separate diagnosis per entity and time | Unrelated faults stay apart | Links between entities are only found if you supply the connections |
+| Separate diagnosis per entity and time | Unrelated faults stay apart | A fault that spreads over several cells appears as several related incidents |
 | Operator makes the final decision | Safer, and builds trust | No automatic repair |
 
 ## Limitations
@@ -1362,7 +1403,10 @@ design goals; they have not been measured in a live network.
   is not checked for accuracy.
 - A live feed must arrive as JSON Lines in this project's input format. A record with a
   wrong time in the future makes later correct records look old, so they are ignored.
-- It does not discover by itself which cells are connected.
+- Connections between cells are worked out from sites, links and neighbor lists in the data.
+  Without these, related incidents are not linked.
+- Some checks, such as R48 to R50, need detailed measurements that many networks do not
+  collect.
 - Its accuracy has not been measured on real or benchmark data.
 
 ## Technical Debt
@@ -1378,6 +1422,8 @@ design goals; they have not been measured in a live network.
 
 | Issue | Fix |
 |---|---|
+| Connections between cells had to be supplied | Also worked out from sites, links and neighbor lists |
+| Several sources of interference could not be told apart | Separate checks, R47 to R50 |
 | Checks that describe the same fault lowered each other's score | They now [support each other](#understanding-the-output) |
 | The full list of checks appeared in every candidate | Listed once per report |
 | Antenna height was ignored | Used to rule out downtilt for users within or below the beam |
@@ -1398,11 +1444,10 @@ design goals; they have not been measured in a live network.
 
 The [next steps](#work-items) come first. After those:
 
-1. Discover which cells are connected, instead of relying on supplied connections
-2. Read exports from vendor systems directly
-3. Tell similar causes of interference apart, using patterns over time and between sites
-4. Understand free text in tickets, with a capable language model
-5. Learn from operator feedback, and test hypotheses with simulators or network tools
+1. Read exports from vendor systems directly
+2. Understand free text in tickets, with a more capable language model
+3. Compare interference between sites, for example to confirm ducting
+4. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -1415,7 +1460,7 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   checks and evidence behind it, and nothing is verified without a measurement. A language
   model can take part, but the rules check its choice.
 - **What it does not show yet:** how accurate it is. It has not been measured on real or
-  benchmark data, a small language model made mistakes in a first trial, and SEKA-FT has
+  benchmark data, small language models made many mistakes in first trials, and SEKA-FT has
   not been trained here. The paper's strong results belong to the paper's model, not to this
   code.
 - **What comes next:** measuring accuracy on real incidents and on TeleLogs. That result should decide whether
@@ -1455,9 +1500,11 @@ LLM-enabled-RCA-for-RAN/
 │       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
+│       │   ├── correlator.py     # Groups evidence by entity and time
+│       │   └── topology.py       # Works out which entities are connected
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
-│       │   ├── entries.py        # More built-in entries, for R20 to R45
+│       │   ├── entries.py        # More built-in entries, for R20 to R50
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
@@ -1495,7 +1542,8 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R45
+    ├── test_added_checks.py      # Checks R1 to R50
+    ├── test_topology.py          # Links between connected cells
     ├── test_live.py              # Continuous feeds
     ├── test_benchmark.py         # Accuracy on labeled cases
     ├── test_cli.py               # Command-line interface

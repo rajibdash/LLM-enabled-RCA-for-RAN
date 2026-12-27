@@ -66,7 +66,7 @@ fields by skipping unparsable records rather than failing the whole batch.
 ### `src/ran_rca/correlation`
 
 Groups `Evidence` by network entity and time window (`correlate_by_entity`),
-finds incidents of connected entities (`connected_to`, in `api/pipeline.py`), merges related groups (`merge_groups`, e.g. serving + neighbor cells), and
+works out which entities are connected and why (`find_connections` in `topology.py`), merges related groups (`merge_groups`, e.g. serving + neighbor cells), and
 can identify cross-layer evidence groups (`find_cross_layer_groups`) — the
 multi-layer correlation emphasized throughout the design document
 (Section 7.2) as the key differentiator from isolated symptom analysis.
@@ -98,7 +98,7 @@ The `ReasoningEngine`:
    `low_rb_check`, `handover_check`, `distance_check`, `downtilt_check`,
    `interference_check`, `neighbor_check`, `transport_check` — directly mirroring the
    SEKA-FT decision-path-control checks from Section 4.2. `added_checks.py`
-   adds 45 more (R1 to R45) that are this project's own. They run only when measured and are left out of the ordered path.
+   adds 50 more (R1 to R50) that are this project's own. They run only when measured and are left out of the ordered path.
 2. Generates one `RootCauseHypothesis` per positive check
    (`generate_hypotheses`), grounding each in supporting knowledge-base
    documents, with a safe fallback "undetermined cause" hypothesis when no

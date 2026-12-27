@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Checks this project adds to the paper's causes (R1 to R45).
+"""Checks this project adds to the paper's causes (R1 to R50).
 
 Each one reads a common counter, alarm state or planning value. A check
 without data is left out of the result, so that "False" always means that the
@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import replace
-from statistics import mean
+from statistics import correlation, mean
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from ran_rca.common.models import Evidence, EvidenceGroup
@@ -139,6 +139,11 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
         ("power_check", _low_voltage(group, thresholds.low_supply_voltage_v)),
         ("software_check", _slower_since_upgrade(group, thresholds.upgrade_loss_pct)),
         ("packet_setting_check", _wrong_packet_settings(group)),
+        ("blocked_path_check", _weak_but_close(group, thresholds)),
+        ("neighbor_load_check", _strong_but_disturbed(group, thresholds)),
+        ("pim_check", _interference_follows_load(group, thresholds)),
+        ("external_check", _interference_from_outside(group, thresholds)),
+        ("ducting_check", _interference_fades_over_symbols(group, thresholds)),
     ]
     checks: dict[str, bool] = {}
     for name, result in found:
@@ -230,6 +235,102 @@ def _slower_since_upgrade(group: EvidenceGroup, limit_pct: float) -> bool | None
     now = _values(group, "downlink_throughput_mbps")
     before = _values(group, "throughput_before_upgrade_mbps")
     return mean(now) < mean(before) * (1 - limit_pct / 100) if now and before else None
+
+
+def _weak_but_close(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Near the site the signal should be strong unless something is in between."""
+    signal, distance = _values(group, "serving_ss_rsrp_dbm", -156, -31), _values(group, "ue_distance_km")
+    if not signal or not distance:
+        return None
+    return mean(signal) < thresholds.weak_rsrp_dbm and max(distance) <= thresholds.close_distance_km
+
+
+def _strong_but_disturbed(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """A strong signal with poor quality, while the neighbors are busy."""
+    signal = _values(group, "serving_ss_rsrp_dbm", -156, -31)
+    sinr = numeric_values(group, "serving_ss_sinr_db")
+    load = _values(group, "neighbor_prb_utilization_pct", 0, 100)
+    if not signal or not sinr or not load:
+        return None
+    return (
+        mean(signal) >= thresholds.strong_rsrp_dbm
+        and mean(sinr) < thresholds.low_sinr_db
+        and mean(load) > thresholds.busy_neighbor_pct
+    )
+
+
+def _load_correlation(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> float | None:
+    """Correlate uplink interference with the cell's own load.
+
+    Returns ``None`` if there are too few records with both values, or if the
+    load hardly changes, because then nothing can be concluded.
+    """
+    pairs = []
+    for evidence in group.evidences:
+        load, noise = _one(evidence, "prb_utilization_pct"), _one(evidence, "ul_interference_dbm")
+        if load and noise and 0 <= load[0] <= 100 and -140 <= noise[0] <= 0:
+            pairs.append((load[0], noise[0]))
+    loads, noises = [p[0] for p in pairs], [p[1] for p in pairs]
+    if len(pairs) < max(3, thresholds.min_interference_samples) or max(loads) - min(loads) < 20:
+        return None
+    # Constant interference does not follow the load at all.
+    return correlation(loads, noises) if max(noises) > min(noises) else 0.0
+
+
+def _peak_is_high(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool:
+    """True if the uplink interference exceeds its limit at least once."""
+    noise = _values(group, "ul_interference_dbm", -140, 0)
+    return bool(noise) and max(noise) > thresholds.high_ul_interference_dbm
+
+
+def _interference_follows_load(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Intermodulation is made by the cell's own signal, so it follows it."""
+    value = _load_correlation(group, thresholds)
+    if value is None:
+        return None
+    return value >= thresholds.follows_load_correlation and _peak_is_high(group, thresholds)
+
+
+def _symbol_slope(group: EvidenceGroup) -> float | None:
+    """How much stronger the interference is in the first uplink symbols than
+    in the last ones."""
+    slopes = []
+    for evidence in group.evidences:
+        levels = [v for v in _one(evidence, "ul_interference_by_symbol_dbm") if -140 <= v <= 0]
+        if len(levels) >= 6:
+            third = len(levels) // 3
+            slopes.append(mean(levels[:third]) - mean(levels[-third:]))
+    return mean(slopes) if slopes else None
+
+
+def _interference_fades_over_symbols(
+    group: EvidenceGroup, thresholds: DiagnosticThresholds
+) -> bool | None:
+    """Late signals from distant cells hit the first uplink symbols most."""
+    slope = _symbol_slope(group)
+    if slope is None:
+        return None
+    peaks = [max(v) for e in group.evidences if (v := _one(e, "ul_interference_by_symbol_dbm"))]
+    return slope > thresholds.symbol_slope_db and max(peaks) > thresholds.high_ul_interference_dbm
+
+
+def _interference_from_outside(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Conclude an external source only after ruling out the known ones.
+
+    This needs data about load, timing and symbols. If any is missing, the
+    general finding of high uplink interference has to do.
+    """
+    value, slope = _load_correlation(group, thresholds), _symbol_slope(group)
+    lost = truth_values(group, "sync_lost")
+    if value is None or slope is None or not lost:
+        return None
+    return (
+        # The average, because a source that is always there raises all values.
+        mean(_values(group, "ul_interference_dbm", -140, 0)) > thresholds.high_ul_interference_dbm
+        and abs(value) < thresholds.ignores_load_correlation
+        and slope <= thresholds.symbol_slope_db
+        and not any(lost)
+    )
 
 
 def _wrong_packet_settings(group: EvidenceGroup) -> bool | None:

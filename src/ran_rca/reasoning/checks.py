@@ -116,6 +116,20 @@ class DiagnosticThresholds:
     high_server_delay_ms: float = 200.0
     #: Average above this.
     high_tcp_retransmission_pct: float = 2.0
+    #: A weak signal this close to the site suggests a blocked path.
+    close_distance_km: float = 0.3
+    #: From this signal strength, a low SINR points to interference.
+    strong_rsrp_dbm: float = -95.0
+    #: Average neighbor load above this.
+    busy_neighbor_pct: float = 70.0
+    #: Records needed to compare interference with load.
+    min_interference_samples: int = 6
+    #: Interference follows the load from this correlation.
+    follows_load_correlation: float = 0.7
+    #: Interference is independent of the load below this correlation.
+    ignores_load_correlation: float = 0.3
+    #: First uplink symbols stronger than the last by more than this.
+    symbol_slope_db: float = 6.0
 
 
 def _as_pci(value: Any) -> int | None:

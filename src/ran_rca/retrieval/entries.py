@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Built-in knowledge for the causes R20 to R45, as (tag, title, text).
+"""Built-in knowledge for the causes R20 to R50, as (tag, title, text).
 
 Written for this project from general radio network knowledge.
 """
@@ -158,5 +158,35 @@ ENTRIES: tuple[tuple[str, str, str], ...] = (
         "Phone limits",
         "The phone has reached the highest speed it supports, or slows down because of heat or "
         "battery saving. This is not a network fault.",
+    ),
+    (
+        "blocked_path",
+        "Blocked signal path",
+        "The signal is weak although the user is close to the site. Look for buildings, trees or "
+        "walls in between. Low transmit power and indoor users look similar.",
+    ),
+    (
+        "neighbor_load",
+        "Interference from busy neighbor cells",
+        "The signal is strong but its quality is poor while neighbors are busy. Reduce overlap or "
+        "coordinate the use of resources between the cells.",
+    ),
+    (
+        "passive_intermodulation",
+        "Passive intermodulation",
+        "Bad connectors, loose metal parts or rust mix the cell's own transmit signals into the "
+        "uplink. Confirm with a PIM test on site.",
+    ),
+    (
+        "external_interference",
+        "External interference",
+        "The interference does not follow the cell's load, timing is in order and there is no "
+        "sign of distant cells. Search with a spectrum analyzer and report illegal transmitters.",
+    ),
+    (
+        "atmospheric_ducting",
+        "Atmospheric ducting",
+        "Signals from cells far away arrive late and disturb the first uplink symbols most. It "
+        "depends on the weather and usually affects many TDD sites at once.",
     ),
 )

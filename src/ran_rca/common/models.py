@@ -172,6 +172,8 @@ class RCAResult:
     window_end: datetime | None = None
     #: Names of incidents in connected entities at about the same time.
     related_incidents: list[str] = field(default_factory=list)
+    #: Why each of them is related, such as "same site".
+    related_reasons: dict[str, str] = field(default_factory=dict)
 
     @property
     def top_hypothesis(self) -> RootCauseHypothesis | None:
@@ -190,7 +192,9 @@ class RCAResult:
         if self.symptom:
             lines.append(f"Symptom: {self.symptom}")
         if self.related_incidents:
-            lines.append(f"Related incidents: {', '.join(self.related_incidents)}")
+            reasons = self.related_reasons
+            names = [f"{name} ({reasons.get(name, 'connected')})" for name in self.related_incidents]
+            lines.append(f"Related incidents: {', '.join(names)}")
         # Every candidate comes from the same checks, so they are listed once.
         checks = self.ranked_hypotheses[0].checks
         for title, wanted in (("Checks that fired", True), ("Checks that did not fire", False)):
@@ -211,6 +215,7 @@ class RCAResult:
             "window_end": self.window_end.isoformat() if self.window_end else None,
             "symptom": self.symptom,
             "related_incidents": self.related_incidents,
+            "related_reasons": self.related_reasons,
             "hypotheses": [
                 {
                     "code": hyp.code,

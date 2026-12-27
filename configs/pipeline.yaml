@@ -57,6 +57,13 @@ thresholds:
   high_core_load_pct: 90             # average above this
   high_server_delay_ms: 200          # average above this
   high_tcp_retransmission_pct: 2     # average above this
+  close_distance_km: 0.3             # a weak signal this close to the site suggests a blocked path
+  strong_rsrp_dbm: -95               # from this signal strength, a low SINR points to interference
+  busy_neighbor_pct: 70              # average neighbor load above this
+  min_interference_samples: 6        # records needed to compare interference with load
+  follows_load_correlation: 0.7      # interference follows the load from this correlation
+  ignores_load_correlation: 0.3      # interference is independent of the load below this correlation
+  symbol_slope_db: 6                 # first uplink symbols stronger than the last by more than this
 
 # How validation lowers a candidate's score (which starts at 1.0).
 scoring:

@@ -20,6 +20,7 @@ from ran_rca.correlation.correlator import (
     merge_groups,
     split_incidents,
 )
+from ran_rca.correlation.topology import collect_facts, find_connections
 from ran_rca.ingestion.normalizer import normalize_records
 from ran_rca.reasoning.checks import describe_symptom
 from ran_rca.reasoning.engine import ReasoningEngine
@@ -47,29 +48,24 @@ def diagnose(
     )
 
 
-def connections(group: EvidenceGroup) -> set[str]:
-    """Return the entities that a group's records name in ``connected_to``."""
-    names: set[str] = set()
-    for evidence in group.evidences:
-        value = evidence.get("connected_to") or []
-        names.update(map(str, value if isinstance(value, (list, tuple)) else [value]))
-    return names
-
-
 def _link_related(groups: list[EvidenceGroup], results: list[RCAResult], window: timedelta) -> None:
     """Note incidents of connected entities that happened close together.
 
     Time alone is not enough, because unrelated cells often have problems
-    at the same moment. One of the two must name the other.
+    at the same moment.
     """
-    links = [connections(group) for group in groups]
-    for i, first in enumerate(groups):
-        for j, second in enumerate(groups):
-            if first.entity_id == second.entity_id:
-                continue
-            linked = str(second.entity_id) in links[i] or str(first.entity_id) in links[j]
-            if linked and gap(first, second) <= window:
-                results[i].related_incidents.append(results[j].incident_id)
+    # An entity can have several incidents; its place in the network is the same.
+    merged: dict[str, EvidenceGroup] = {}
+    for group in groups:
+        merged.setdefault(str(group.entity_id), EvidenceGroup(group.entity_id)).evidences += group.evidences
+    facts = {entity: collect_facts(group) for entity, group in merged.items()}
+    connected = {entity: find_connections(entity, facts) for entity in facts}
+    for first, result in zip(groups, results, strict=True):
+        for second, other in zip(groups, results, strict=True):
+            reason = connected[str(first.entity_id)].get(str(second.entity_id))
+            if reason and gap(first, second) <= window:
+                result.related_incidents.append(other.incident_id)
+                result.related_reasons[other.incident_id] = reason
 
 
 def gap(first: EvidenceGroup, second: EvidenceGroup) -> timedelta:

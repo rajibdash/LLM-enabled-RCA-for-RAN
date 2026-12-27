@@ -3,7 +3,7 @@
 
 M1 to M7 follow the paper's sample case. The paper also counts an eighth
 candidate, M8, without describing it; here M8 is this project's own
-transport cause. R1 to R45 are not from the paper at all.
+transport cause. R1 to R50 are not from the paper at all.
 """
 from __future__ import annotations
 
@@ -332,6 +332,36 @@ CHECK_TO_CAUSE = {
         EvidenceLayer.UNKNOWN,
         "phone_limit",
     ),
+    "blocked_path_check": (
+        "R46",
+        "The signal path is blocked, for example by a building or trees",
+        EvidenceLayer.PHYSICAL,
+        "blocked_path",
+    ),
+    "neighbor_load_check": (
+        "R47",
+        "Busy neighbor cells on the same frequency interfere",
+        EvidenceLayer.PHYSICAL,
+        "neighbor_load",
+    ),
+    "pim_check": (
+        "R48",
+        "Passive intermodulation: uplink interference rises with the cell's own load",
+        EvidenceLayer.PHYSICAL,
+        "passive_intermodulation",
+    ),
+    "external_check": (
+        "R49",
+        "An external source interferes with the uplink",
+        EvidenceLayer.PHYSICAL,
+        "external_interference",
+    ),
+    "ducting_check": (
+        "R50",
+        "Atmospheric ducting brings in signals from distant cells",
+        EvidenceLayer.PHYSICAL,
+        "atmospheric_ducting",
+    ),
 }
 
 #: Checks this project adds to the paper's causes. They are left out of the
@@ -383,6 +413,10 @@ SAME_FAULT = (
     frozenset({"hardware_check", "vswr_check", "branch_check"}),
     frozenset({"hardware_check", "temperature_check"}),
     frozenset({"hardware_check", "power_check"}),
+    # A bad connector reflects power and causes intermodulation.
+    frozenset({"vswr_check", "pim_check"}),
+    # Neighbor cells disturb each other.
+    frozenset({"overlap_check", "neighbor_load_check"}),
     # Carriers have been switched off.
     frozenset({"energy_saving_check", "carrier_check"}),
     # The link behind the site is too slow.

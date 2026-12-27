@@ -16,9 +16,10 @@ from collections.abc import Iterable, Iterator
 from datetime import timedelta
 from typing import Any
 
-from ran_rca.api.pipeline import connections, diagnose, gap
+from ran_rca.api.pipeline import diagnose, gap
 from ran_rca.common.models import Evidence, EvidenceGroup, RCAResult
 from ran_rca.correlation.correlator import DEFAULT_TIME_WINDOW, is_standing, latest_window
+from ran_rca.correlation.topology import EntityFacts, collect_facts, find_connections
 from ran_rca.ingestion.normalizer import normalize_records
 from ran_rca.reasoning.engine import ReasoningEngine
 from ran_rca.validation.validator import ScoringSettings
@@ -49,7 +50,7 @@ class LiveMonitor:
         self.time_window = time_window
         self._evidence: dict[str, list[Evidence]] = {}
         self._groups: dict[str, EvidenceGroup] = {}
-        self._links: dict[str, set[str]] = {}
+        self._facts: dict[str, EntityFacts] = {}
         #: Causes last reported for each entity, with their verified flag.
         self._causes: dict[str, set[tuple[str, bool]]] = {}
         self._changed: dict[str, None] = {}  # A dict keeps the order of arrival.
@@ -77,7 +78,7 @@ class LiveMonitor:
             # Dropping the rest here is what limits memory use.
             self._evidence[entity] = list(group.evidences)
             self._groups[entity] = group
-            self._links[entity] = connections(group)
+            self._facts[entity] = collect_facts(group)
             result = diagnose(group, f"{self.incident_id}/{entity}", self.engine, self.scoring)
             causes = {(h.code, h.verified) for h in result.ranked_hypotheses if h.code != "M0"}
             if causes != self._causes.get(entity, set()):
@@ -85,19 +86,18 @@ class LiveMonitor:
             self._causes[entity] = causes
         # Look for related entities once all of them are up to date.
         for entity, result in reports:
-            result.related_incidents = self._related(entity)
+            result.related_reasons = self._related(entity)
+            result.related_incidents = list(result.related_reasons)
         return [result for _, result in reports]
 
-    def _related(self, entity: str) -> list[str]:
-        """Name connected entities that have a cause at about the same time."""
-        return [
-            f"{self.incident_id}/{other}"
-            for other, causes in self._causes.items()
-            if causes
-            and other != entity
-            and (other in self._links[entity] or entity in self._links[other])
-            and gap(self._groups[entity], self._groups[other]) <= self.time_window
-        ]
+    def _related(self, entity: str) -> dict[str, str]:
+        """Name connected entities that have a cause at about the same time,
+        each with the reason why it is connected."""
+        return {
+            f"{self.incident_id}/{other}": reason
+            for other, reason in find_connections(entity, self._facts).items()
+            if self._causes.get(other) and gap(self._groups[entity], self._groups[other]) <= self.time_window
+        }
 
 
 def _parse(line: str) -> dict[str, Any] | None:

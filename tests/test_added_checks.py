@@ -240,9 +240,9 @@ def test_direction_and_tilt_are_compared_within_one_cell():
 
 
 def test_cause_codes_are_unique_and_complete():
-    """M1 to M8 and R1 to R45 each belong to exactly one check."""
+    """M1 to M8 and R1 to R50 each belong to exactly one check."""
     codes = [cause[0] for cause in CHECK_TO_CAUSE.values()]
-    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 46)])
+    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 51)])
 
 
 def test_healthy_cell_with_every_field_raises_no_alarm():
@@ -270,7 +270,10 @@ def test_healthy_cell_with_every_field_raises_no_alarm():
         "subscription_limit_mbps": 1000, "server_delay_ms": 30, "tcp_retransmission_pct": 0.1,
         "ue_throttled": False, "ue_max_throughput_mbps": 2000,
     }
-    top = _diagnose(healthy)[0]
+    healthy["ul_interference_by_symbol_dbm"] = [-114] * 12
+    # A few more records, so that interference can be compared with load.
+    rows = [{**healthy, "prb_utilization_pct": 30 + 6 * i} for i in range(7)]
+    top = _diagnose(*rows)[0]
     assert set(top.checks) == set(CHECK_TO_CAUSE)
     assert [name for name, fired in top.checks.items() if fired] == []
 
@@ -310,3 +313,60 @@ def test_faults_are_linked_only_through_a_check_that_fired():
     assert count_faults(apart | {"hardware_check"}) == 1
     assert count_faults([]) == 0
     assert set().union(*SAME_FAULT) <= set(CHECK_TO_CAUSE)
+
+
+FLAT, SLOPED = [-95] * 12, [-88 - 2 * i for i in range(12)]
+
+
+def _interference(levels, symbols=None, sync_lost=False, loads=range(10, 80, 10)):
+    """Return the causes for interference levels measured at rising load."""
+    rows = [
+        {"prb_utilization_pct": load, "ul_interference_dbm": level, "sync_lost": sync_lost,
+         "ul_interference_by_symbol_dbm": symbols}
+        for load, level in zip(loads, levels, strict=False)
+    ]
+    return [h.code for h in _diagnose(*rows)]
+
+
+RISING = [-116, -112, -108, -104, -100, -96, -92]
+STEADY = [-95, -94, -95, -94, -95, -94, -95]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "first"),
+    [
+        ({"levels": RISING}, "R48"),  # Follows the load: made by the cell itself
+        ({"levels": STEADY, "symbols": FLAT}, "R49"),  # Everything else ruled out
+        ({"levels": STEADY, "symbols": SLOPED}, "R50"),  # Strongest at the start
+        ({"levels": STEADY, "symbols": FLAT, "sync_lost": True}, "R10"),
+        ({"levels": STEADY}, "R9"),  # No symbol data: the source stays open
+        ({"levels": STEADY, "symbols": FLAT, "loads": [50] * 7}, "R9"),  # Load never changes
+        ({"levels": RISING[-3:]}, "R9"),  # Too few records
+        ({"levels": [v - 15 for v in RISING]}, "M0"),  # Rises, but stays harmless
+    ],
+)
+def test_sources_of_uplink_interference_are_told_apart(arguments, first):
+    """Only the pattern shows the source; without it, R9 reports the effect."""
+    codes = _interference(**arguments)
+    assert codes[0] == first
+    assert not {"R48", "R49", "R50"} & set(codes[1:])
+
+
+@pytest.mark.parametrize(
+    ("row", "found"),
+    [
+        ({"serving_ss_rsrp_dbm": -118, "ue_distance_km": 0.2}, True),
+        ({"serving_ss_rsrp_dbm": -118, "ue_distance_km": 0.9}, False),
+        ({"serving_ss_rsrp_dbm": -118}, False),
+    ],
+)
+def test_weak_signal_close_to_the_site_is_blocked(row, found):
+    """Far away, a weak signal is normal."""
+    assert ("R46" in [h.code for h in _diagnose(row)]) is found
+
+
+@pytest.mark.parametrize(("signal", "load", "found"), [(-80, 90, True), (-115, 90, False), (-80, 20, False)])
+def test_busy_neighbors_explain_poor_quality_only_with_a_strong_signal(signal, load, found):
+    """A weak signal or idle neighbors point elsewhere."""
+    row = {"serving_ss_rsrp_dbm": signal, "serving_ss_sinr_db": -4, "neighbor_prb_utilization_pct": load}
+    assert ("R47" in [h.code for h in _diagnose(row)]) is found

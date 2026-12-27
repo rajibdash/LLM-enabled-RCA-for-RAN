@@ -49,6 +49,10 @@ _PHRASES = {
     "power_check": r"mains (?:failure|failed|lost)|power (?:outage|failure)|(?:running )?on battery",
     "software_check": r"software (?:crash|crashed|bug|fault)|(?:failed upgrade|upgrade failed)",
     "microwave_check": r"rain fad(?:e|ing)|microwave fad(?:e|ing)",
+    "pim_check": r"passive intermodulation|pim",
+    "external_check": r"jammers?|jamming|illegal (?:repeater|transmitter)s?",
+    "ducting_check": r"(?:atmospheric |tropospheric )?ducting",
+    "blocked_path_check": r"(?:signal|antenna|line of sight) (?:is )?(?:blocked|obstructed)",
     "transport_check": rf"(?:backhaul|fronthaul|midhaul|transport|microwave){_GAP}"
     r"(?:congestion|congested|down|failure|failed|fault|degraded|degradation|outage|saturated|overloaded"
     r"|packet loss)",

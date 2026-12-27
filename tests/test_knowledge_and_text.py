@@ -196,7 +196,7 @@ def test_connected_incidents_refer_to_each_other(link):
         [_topology(link), _record(timestamp=100, x=1), _record("link-1", 500, "transport", x=1)], "x"
     )
     assert [r.related_incidents for r in results] == [["x/link-1"], ["x/cell-1"]]
-    assert "Related incidents: x/link-1" in results[0].explain()
+    assert "Related incidents: x/link-1 (connected)" in results[0].explain()
 
 
 @pytest.mark.parametrize(("link", "time"), [("cell-9", 500), ("link-1", 90_000)])
