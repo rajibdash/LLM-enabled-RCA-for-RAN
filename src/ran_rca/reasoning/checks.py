@@ -50,6 +50,18 @@ class DiagnosticThresholds:
     frequent_rlf_count: int = 3
     weak_rsrp_dbm: float = -110.0
     high_prb_utilization_pct: float = 90.0
+    #: With fewer active users, a full cell is not overloaded.
+    min_users_for_overload: float = 2.0
+    #: This many active users or more, if the usual number is unknown.
+    many_active_users: float = 20.0
+    #: Speed for each user below this, if the usual speed is unknown.
+    slow_user_mbps: float = 5.0
+    #: More active users than usual, by at least this much.
+    more_users_pct: float = 50.0
+    #: Slower than usual, by more than this.
+    slower_user_pct: float = 30.0
+    #: With less load than this, users are not slow because of the crowd.
+    min_prb_for_crowd_pct: float = 40.0
     high_pdcch_utilization_pct: float = 90.0
     high_ul_interference_dbm: float = -105.0
     high_handover_failure_pct: float = 5.0

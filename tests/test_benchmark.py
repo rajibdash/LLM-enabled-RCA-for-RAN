@@ -17,10 +17,10 @@ def _line(label="M4", **fields):
 
 
 def test_command_reports_the_made_up_cases(capsys):
-    """Each made-up case shows one clear fault, so all are found."""
+    """Each made-up case shows one clear fault or none, so all are right."""
     assert evaluate_cli.main([SAMPLE, "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert (result["cases"], result["accuracy"], result["wrong"]) == (58, 1.0, [])
+    assert (result["cases"], result["accuracy"], result["wrong"]) == (60, 1.0, [])
 
 
 def test_wrong_and_undecided_cases_are_counted(tmp_path, capsys):

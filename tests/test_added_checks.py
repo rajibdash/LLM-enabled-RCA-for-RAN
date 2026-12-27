@@ -387,3 +387,44 @@ def test_block_errors_of_an_idle_cell_are_ignored():
     assert fired((100, 0.1), (5, 40)) is False
     assert fired((0, 0.1), (30, 40)) is True
     assert fired((30, None)) is True  # Load unknown
+
+
+CROWD = {"active_users": 40, "downlink_throughput_mbps": 3, "prb_utilization_pct": 55}
+
+
+@pytest.mark.parametrize(
+    ("changes", "overloaded"),
+    [
+        ({}, True),  # Half the blocks are free on average, but users are slow
+        ({"prb_utilization_pct": None}, True),  # Load unknown
+        ({"active_users": 19}, False),
+        ({"downlink_throughput_mbps": 5}, False),
+        ({"downlink_throughput_mbps": None}, False),  # Only the load can be judged
+        ({"prb_utilization_pct": 39}, False),  # Capacity is free: look behind the radio
+        ({"serving_ss_rsrp_dbm": -111}, False),  # The signal explains the speed
+        ({"serving_ss_sinr_db": -1}, False),
+        ({"serving_ss_rsrp_dbm": -90, "serving_ss_sinr_db": 12}, True),
+        # Usual values replace the fixed limits, in both directions.
+        ({"usual_active_users": 35}, False),
+        ({"usual_downlink_throughput_mbps": 4}, False),
+        ({"active_users": 9, "usual_active_users": 6}, True),
+        (
+            {"downlink_throughput_mbps": 69, "usual_downlink_throughput_mbps": 100},
+            True,
+        ),
+        ({"active_users": 1.5, "usual_active_users": 0.5}, False),  # Still nearly empty
+        ({"usual_active_users": 0, "usual_downlink_throughput_mbps": 0}, True),  # Unusable
+    ],
+)
+def test_crowded_cell_is_overloaded_before_it_is_full(changes, overloaded):
+    """Many users with little speed each are congestion below 90% load."""
+    top = _diagnose({**CROWD, **changes})[0]
+    assert top.checks["load_check"] is overloaded
+    assert not overloaded or (top.code, top.verified) == ("R7", True)
+
+
+def test_one_user_filling_a_cell_is_no_overload():
+    """A single large download uses all resource blocks without a crowd."""
+    assert _diagnose({"prb_utilization_pct": 97, "active_users": 1})[0].code == "M0"
+    assert _diagnose({"prb_utilization_pct": 97, "active_users": 2})[0].code == "R7"
+    assert _diagnose({"prb_utilization_pct": 97})[0].code == "R7"  # Number unknown

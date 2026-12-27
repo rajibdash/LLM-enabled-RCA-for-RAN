@@ -10,6 +10,7 @@ layer: [physical, mac, rrc]
 source: 3gpp_pm
 fields:
   prb_utilization_pct: RRU.PrbDl
+  active_users: DRB.MeanActiveUeDl  # Often reported per operator or service class; use the total
   downlink_throughput_mbps: {column: DRB.UEThpDl, scale: 0.001}  # From kbit/s
   # Share of handovers that did not succeed: 100 - 100 * successes / requests.
   handover_failure_pct:

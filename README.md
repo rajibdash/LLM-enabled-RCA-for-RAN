@@ -40,6 +40,8 @@ Communications Magazine).
     - [Importing Vendor Files](#importing-vendor-files)
     - [Imperfect Data](#imperfect-data)
   - [Diagnostic Checks](#diagnostic-checks)
+    - [Overloaded Cell (R7)](#overloaded-cell-r7)
+    - [More About the Checks](#more-about-the-checks)
   - [Causes of Throughput Drop](#causes-of-throughput-drop)
   - [Understanding the Output](#understanding-the-output)
     - [Common Questions](#common-questions)
@@ -204,7 +206,7 @@ not mean proven on a real network.
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
-| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 58 made-up cases |
+| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 60 made-up cases |
 | Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. `rca-evaluate` can already count false alarms |
 | Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
@@ -217,7 +219,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 358 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 374 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -739,6 +741,8 @@ data does not fire:
 | `rlf_count` | Count | R5 |
 | `serving_ss_rsrp_dbm` | dBm | R6 |
 | `prb_utilization_pct`, `pdcch_utilization_pct` | Percent | R7, R8 |
+| `active_users`, `usual_active_users` | Average number of users with data to send | R7 |
+| `usual_downlink_throughput_mbps` | Mbps for each user | R7 |
 | `ul_interference_dbm` | dBm per resource block | R9 |
 | `sync_lost` | `true` or `false` | R10 |
 | `handover_failure_pct` | Percent | R11 |
@@ -830,7 +834,7 @@ paper's order.
 | R4 | High VSWR | `vswr` is above 1.5 | Power is reflected by a damaged cable, connector or antenna | Physical |
 | R5 | Radio link failures | `rlf_count` is 3 or more | The phone must connect again each time | RRC |
 | R6 | Weak coverage | Average `serving_ss_rsrp_dbm` is below -110 | The signal is too weak for fast transmission | Physical |
-| R7 | Overloaded cell | Average `prb_utilization_pct` is above 90 | Many users share the capacity | MAC/RLC |
+| R7 | Overloaded cell | Average `prb_utilization_pct` is above 90 with 2 or more `active_users`, or [many users are slow](#overloaded-cell-r7) | Many users share the capacity | MAC/RLC |
 | R8 | Control channel shortage | Average `pdcch_utilization_pct` is above 90 | Users cannot be scheduled in time | MAC/RLC |
 | R9 | High uplink interference | Average `ul_interference_dbm` is above -105 | Replies and confirmations from the phone get lost | Physical |
 | R10 | Lost time synchronization | `sync_lost` is `true` | Cells send and receive at the wrong moment and disturb each other | Physical |
@@ -894,6 +898,31 @@ hint, not proof: confirm R48 with a PIM test and R49 with a spectrum analyzer.
 **Similar to a blocked path (R46).** Low transmit power and indoor users look the same in the
 data. Rule them out first.
 
+### Overloaded Cell (R7)
+
+Resource block use alone is a poor sign of congestion: one large download can fill a cell,
+and a crowded cell can stay well below 90%. R7 therefore also uses the number of active users
+and the average speed of each user, `downlink_throughput_mbps`. It fires in either of these cases:
+
+| Case | Conditions |
+|---|---|
+| The cell is full | Resource block use is above 90%. If `active_users` is known, it must be 2 or more |
+| Many users are slow | At least 20 active users with less than 5 Mbps each |
+
+If you supply usual values for the same cell and time of day, they replace the fixed limits of
+the second case: `usual_active_users` (at least 50% more users than usual) and
+`usual_downlink_throughput_mbps` (more than 30% slower than usual).
+
+The second case does not fire if something else explains the low speed:
+
+- resource block use is below 40%, so capacity is free and the limit is probably behind the radio
+- the signal is weak (R6) or the SINR is low (R1)
+
+All of these limits are rules of thumb. In 3GPP files, the user count is `DRB.MeanActiveUeDl` and
+the speed of each user is `DRB.UEThpDl`.
+
+### More About the Checks
+
 **Comparing with the plan (R18).** Add the planned value of any setting with `planned_` in
 front of its name. The report then names each setting that differs:
 
@@ -942,8 +971,8 @@ cause, so it was removed.
 
 > **A check is not proof that a cause can be found in practice.** Each one needs its own
 > data, and ordinary cell counters do not include everything. Most checks have only been
-> tested with made-up cases, and R7 missed the congestion in a
-> [run on real measurements](#first-run-on-real-measurements).
+> tested with made-up cases. In a [run on real measurements](#first-run-on-real-measurements),
+> R7 missed the congestion because the data has no user counts.
 
 | Data source | Needed for |
 |---|---|
@@ -1247,7 +1276,7 @@ It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It
 `--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
 rules with and without a language model.
 
-The bundled file has 58 made-up cases, each with one obvious fault. The pipeline gets
+The bundled file has 60 made-up cases: 59 with one obvious fault and one healthy cell. The pipeline gets
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
@@ -1275,7 +1304,13 @@ A period can have several causes.
 
 - **Congestion was missed every time.** R7 expects more than 90% of the resource blocks to be in
   use, but the average never exceeded 61%. Normal downloads reached the same level, so a lower
-  limit would only cause false alarms. Other data, such as the number of users, is needed.
+  limit would only cause false alarms.
+- **Congestion did slow down file downloads.** The typical amount of data sent was 38% to 42% lower
+  than in normal downloads, although the signal was not weaker. In the streaming recordings, the
+  congested periods carried more data than the normal ones, so no slowdown is visible.
+- **R7 has since been improved, but not tested on real data.** It now also uses the
+  [number of users and their speed](#overloaded-cell-r7). This dataset has no user counts, so the
+  result above is unchanged.
 - **Jamming was missed every time.** The data has no measurement of uplink interference, which
   R9 and R49 need.
 - **Weak signal was reported in normal periods.** The signal in zones B and C really was often below
@@ -1501,12 +1536,13 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Automated tests use made-up and sample data only | Real data may reveal other problems, as the [first run](#first-run-on-real-measurements) did |
-| Congestion is judged by resource block use alone | It is missed if the busy cell stays below the limit |
+| The use of user counts for congestion is only tested with made-up cases | Its limits may not suit a real network |
 
 **Recently fixed**
 
 | Issue | Fix |
 |---|---|
+| Congestion was judged by resource block use alone | The number of users and their speed count too |
 | Block errors of an almost idle cell counted as a fault | Ignored below 1% resource block use |
 | Vendor files had to be converted by hand | CSV and 3GPP XML files are read with a mapping file |
 | Connections between cells had to be supplied | Also worked out from sites, links and neighbor lists |
@@ -1531,7 +1567,7 @@ design goals; they have not been measured in a live network.
 
 The [next steps](#work-items) come first. After those:
 
-1. Recognize congestion from the number of users and the speed for each user
+1. Test the improved congestion check on real cells with user counts
 2. Understand free text in tickets, with a more capable language model
 3. Compare interference between sites, for example to confirm ducting
 4. Learn from operator feedback, and test hypotheses with simulators or network tools

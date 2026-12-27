@@ -47,7 +47,6 @@ _LIMITS = (
     _Limit("rlf_check", "rlf_count", max, "at least", "frequent_rlf_count"),
     # 3GPP reports RSRP between -156 and -31 dBm.
     _Limit("coverage_check", "serving_ss_rsrp_dbm", mean, "below", "weak_rsrp_dbm", (-156, -31)),
-    _Limit("load_check", "prb_utilization_pct", mean, "above", "high_prb_utilization_pct", _PERCENT),
     _Limit("pdcch_check", "pdcch_utilization_pct", mean, "above", "high_pdcch_utilization_pct", _PERCENT),
     _Limit("uplink_noise_check", "ul_interference_dbm", mean, "above", "high_ul_interference_dbm", (-140, 0)),
     _Limit(
@@ -112,6 +111,8 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
             found.append((check, any(states)))
     found += [
         ("bler_check", _many_block_errors(group, thresholds)),
+        ("load_check", _full_with_users(group, thresholds)),
+        ("load_check", _many_slow_users(group, thresholds)),
         ("link_adaptation_check", _slow_despite_good_signal(group, "dl_mcs", thresholds.low_mcs, thresholds)),
         ("cqi_check", _slow_despite_good_signal(group, "cqi", thresholds.low_cqi, thresholds)),
         ("split_check", _slow_despite_good_signal(
@@ -171,6 +172,50 @@ def _many_block_errors(group: EvidenceGroup, thresholds: DiagnosticThresholds) -
         if not load or load[0] >= thresholds.min_prb_for_bler_pct:
             rates += [rate for rate in _one(evidence, "dl_bler_pct") if 0 <= rate <= 100]
     return mean(rates) > thresholds.high_bler_pct if rates else None
+
+
+def _full_with_users(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Nearly all resource blocks are in use, and not just by one user.
+
+    One large download can fill a cell on its own, which is no overload.
+    Without a user count, the load alone decides.
+    """
+    load, users = _values(group, "prb_utilization_pct", 0, 100), _values(group, "active_users")
+    if not load:
+        return None
+    alone = bool(users) and mean(users) < thresholds.min_users_for_overload
+    return mean(load) > thresholds.high_prb_utilization_pct and not alone
+
+
+def _many_slow_users(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:
+    """Many users share the cell and each gets little, even if it is not full.
+
+    Usual values of the same cell and time of day are the better comparison.
+    Without them, fixed limits apply.
+    """
+    users, speed = _values(group, "active_users"), _values(group, "downlink_throughput_mbps")
+    if not users or not speed:
+        return None
+    usual_users = _values(group, "usual_active_users")
+    usual_speed = _values(group, "usual_downlink_throughput_mbps")
+    many, slow = thresholds.many_active_users, thresholds.slow_user_mbps
+    if usual_users and mean(usual_users) > 0:
+        many = mean(usual_users) * (1 + thresholds.more_users_pct / 100)
+    if usual_speed and mean(usual_speed) > 0:
+        slow = mean(usual_speed) * (1 - thresholds.slower_user_pct / 100)
+    # A few more users in a quiet cell are not a crowd.
+    if mean(users) < max(many, thresholds.min_users_for_overload) or mean(speed) >= slow:
+        return False
+    # Something else explains the low speed: free capacity points to a limit
+    # behind the radio, and a poor signal slows down each user.
+    load = _values(group, "prb_utilization_pct", 0, 100)
+    signal = _values(group, "serving_ss_rsrp_dbm", -156, -31)
+    sinr = numeric_values(group, "serving_ss_sinr_db")
+    return not (
+        (load and mean(load) < thresholds.min_prb_for_crowd_pct)
+        or (signal and mean(signal) < thresholds.weak_rsrp_dbm)
+        or (sinr and mean(sinr) < thresholds.low_sinr_db)
+    )
 
 
 def _slow_despite_good_signal(

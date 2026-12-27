@@ -194,7 +194,7 @@ def default_documents() -> list[KnowledgeDocument]:
             doc_id="kb-load",
             title="Overloaded cell",
             text=(
-                "Nearly all resource blocks are in use, so each user gets fewer. "
+                "Many users share the resource blocks, so each user gets fewer. "
                 "Consider load balancing, more carriers or more capacity."
             ),
             tags=["cell_load"],
