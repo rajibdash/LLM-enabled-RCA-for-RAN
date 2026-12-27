@@ -48,6 +48,7 @@ Communications Magazine).
   - [Using a Language Model](#using-a-language-model)
   - [Measuring Accuracy](#measuring-accuracy)
     - [First Run on Real Measurements](#first-run-on-real-measurements)
+    - [Artificial Faults](#artificial-faults)
   - [Extending the Pipeline](#extending-the-pipeline)
   - [Docker](#docker)
   - [Building the Package](#building-the-package)
@@ -85,7 +86,7 @@ idea.
 | 25 Dec 2026 | Several layers per record, optional language model, document search and accuracy measurement |
 | 25 Dec 2026 | Live feeds, a list of 61 causes of throughput drop, and 45 more checks (R1 to R45) |
 | 27 Dec 2026 | Connections between cells worked out from ordinary records, five more checks (R46 to R50), and a test of small language models on free-text tickets |
-| 27 Dec 2026 | Import of CSV and 3GPP files, and a [first run on real measurements](#first-run-on-real-measurements) |
+| 27 Dec 2026 | Import of CSV and 3GPP files, a [first run on real measurements](#first-run-on-real-measurements) and on [artificial faults](#artificial-faults), and a better congestion check |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -175,7 +176,7 @@ Last updated: 27 December 2026.
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 24 done, 3 partly done, 7 not done.
+**Overview:** 25 done, 2 partly done, 7 not done.
 
 **Pipeline**
 
@@ -211,7 +212,7 @@ not mean proven on a real network.
 | Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | ❌ Not done | [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details, and its format must be converted |
-| Evaluation on TelecomTS | 🟡 Partly done | The checks ran on its [real measurements](#first-run-on-real-measurements). It has no matching cause codes, so there is no accuracy. Its synthetic faults and questions were not used |
+| Evaluation on TelecomTS | ✅ Done | The checks ran on its [real measurements](#first-run-on-real-measurements) and [artificial faults](#artificial-faults), with poor results. Its questions for language models were not used |
 | Baselines from the paper | ❌ Not done | Need the same data and models |
 | Agents, tool use and RLVR | ❌ Not done | Reviewed in the paper, not part of SEKA-FT |
 
@@ -1325,6 +1326,40 @@ To repeat the run, which downloads about 140 MB with `curl`:
 python scripts/evaluate_telecomts.py telecomts-data --download
 ```
 
+### Artificial Faults
+
+TelecomTS also has 956 samples in which its authors edited an artificial fault into part of a
+normal recording. The checks ran on the edited part and on the unchanged rest of each sample.
+Only a difference between the two can be due to the fault. The table covers the 558 samples in
+which both parts last at least one second. It shows in how many samples a check fired,
+as edited part / unchanged rest:
+
+| Artificial fault | Samples | R2 block errors | R6 weak signal | R7 overloaded |
+|---|---|---|---|---|
+| Antenna failure | 84 | 0 / 0 | 57 / 52 | 3 / 4 |
+| Buffer overflow | 71 | 0 / 0 | 55 / 55 | 0 / 0 |
+| Interference from other cells, mild | 69 | 0 / 1 | 50 / 40 | 0 / 0 |
+| Interference from other cells, severe | 56 | 1 / 0 | 32 / 21 | 10 / 0 |
+| Doppler shift | 50 | 0 / 0 | 37 / 37 | 0 / 0 |
+| Too frequent handovers | 41 | 3 / 3 | 25 / 25 | 0 / 0 |
+| Faulty RF filters | 61 | 0 / 0 | 31 / 28 | 7 / 7 |
+| Congestion, gradual | 49 | 0 / 0 | 27 / 25 | 3 / 3 |
+| Congestion, sudden | 37 | 0 / 0 | 19 / 19 | 0 / 0 |
+| Resource allocation bugs | 40 | 0 / 0 | 20 / 20 | 0 / 3 |
+
+- **The faults were practically not recognized.** Most checks fired about as often without the
+  fault as with it. Interference from other cells made the largest difference, but was reported as
+  weak signal or overload, which is the wrong cause.
+- **Congestion is the only fault that these three checks could have named.** R7 fired in 3 of 86
+  samples, and in just as many unchanged parts. The other faults need data that is not included,
+  such as the number of handovers or the user's speed.
+- **The reason is the method.** The faults are changes compared with a moment before, such as 30%
+  more load. This project compares averages with fixed limits and does not notice such changes.
+
+No check was adjusted to these faults, because that would teach it how the samples were made and
+not how real faults look. To repeat this run, add `--synthetic` to the command above. It downloads
+about 45 MB.
+
 ## Extending the Pipeline
 
 **Change the settings without code.** Copy [`pipeline.yaml`](configs/pipeline.yaml),
@@ -1523,6 +1558,8 @@ design goals; they have not been measured in a live network.
   wrong time in the future makes later correct records look old, so they are ignored.
 - Connections between cells are worked out from sites, links and neighbor lists in the data.
   Without these, related incidents are not linked.
+- Most checks compare averages with fixed limits. A sudden change that stays within the limits is
+  [not noticed](#artificial-faults).
 - Some checks, such as R48 to R50, need detailed measurements that many networks do not
   collect.
 - Its accuracy has not been measured on real or benchmark data. In a
@@ -1568,9 +1605,10 @@ design goals; they have not been measured in a live network.
 The [next steps](#work-items) come first. After those:
 
 1. Test the improved congestion check on real cells with user counts
-2. Understand free text in tickets, with a more capable language model
-3. Compare interference between sites, for example to confirm ducting
-4. Learn from operator feedback, and test hypotheses with simulators or network tools
+2. Notice sudden changes by comparing a cell with its own earlier values
+3. Understand free text in tickets, with a more capable language model
+4. Compare interference between sites, for example to confirm ducting
+5. Learn from operator feedback, and test hypotheses with simulators or network tools
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -1583,7 +1621,7 @@ reasoning is tied to evidence. The repository now shows that idea as working cod
   checks and evidence behind it, and nothing is verified without a measurement. A language
   model can take part, but the rules check its choice.
 - **What it does not show yet:** how accurate it is. It has not been measured on real or
-  benchmark data, a first run on testbed measurements missed congestion and jamming, small language models made many mistakes in first trials, and SEKA-FT has
+  benchmark data, runs on testbed data missed congestion, jamming and artificial faults, small language models made many mistakes in first trials, and SEKA-FT has
   not been trained here. The paper's strong results belong to the paper's model, not to this
   code.
 - **What comes next:** measuring accuracy on real incidents and on TeleLogs. That result should decide whether

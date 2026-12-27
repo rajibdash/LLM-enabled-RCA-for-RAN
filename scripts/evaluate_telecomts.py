@@ -7,16 +7,22 @@ compute an accuracy. It shows which causes the pipeline reports for periods
 that were normal, congested, jammed, or recorded in motion.
 
     python scripts/evaluate_telecomts.py FOLDER --download
+    python scripts/evaluate_telecomts.py FOLDER --download --synthetic
 
-The download is about 140 MB. The dataset's synthetic faults are not used.
+The download is about 140 MB. With ``--synthetic``, about 45 MB of samples are
+used instead, in which the authors edited artificial faults into part of a
+normal recording. The checks run on the edited part and on the rest, because
+only a difference between the two can be due to the fault.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import logging
 import subprocess
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from itertools import repeat
 from pathlib import Path
@@ -31,6 +37,8 @@ MAPPING = Path(__file__).parent.parent / "configs" / "import" / "telecomts.yaml"
 APPS = ("File", "Twitch", "YouTube")
 #: Records per case, as in the dataset's own samples: 12.8 seconds.
 WINDOW = 128
+#: Fewer records of a sample, one second, are too short to judge.
+MIN_RECORDS = 10
 
 
 def scenarios() -> dict[str, str]:
@@ -42,7 +50,14 @@ def scenarios() -> dict[str, str]:
     return {f"{folder}/{app}/raw/metrics.csv": name for folder, name in folders.items() for app in APPS}
 
 
-def download(root: Path) -> None:
+def synthetic_files() -> list[str]:
+    """Return the files with artificial faults, by their path in the dataset."""
+    return [
+        f"anomalous/synthetic/Zone_{zone}/{app}/processed/chunked.jsonl" for zone in "ABC" for app in APPS
+    ]
+
+
+def download(root: Path, names: Iterable[str]) -> None:
     """Fetch the recordings that are not there yet."""
 
     def fetch(name: str) -> None:
@@ -56,7 +71,7 @@ def download(root: Path) -> None:
             part.rename(target)
 
     with ThreadPoolExecutor(6) as pool:
-        list(pool.map(fetch, scenarios()))
+        list(pool.map(fetch, names))
 
 
 def diagnose(root: Path, name: str, condition: str) -> list[tuple[str, tuple[str, ...]]]:
@@ -82,20 +97,55 @@ def diagnose(root: Path, name: str, condition: str) -> list[tuple[str, tuple[str
     return found
 
 
+def diagnose_synthetic(root: Path, name: str) -> list[tuple[str, tuple[str, ...]]]:
+    """Return the fault and the causes found during it and in the rest of each
+    sample, for samples in which both parts are long enough."""
+    logging.disable(logging.WARNING)
+    mapping = load_mapping(str(MAPPING))
+    found = []
+    with open(root / name, encoding="utf-8") as handle:
+        for line in handle:
+            sample = json.loads(line)
+            values, fault = sample["KPIs"], sample["anomalies"]
+            records = [
+                {
+                    "entity_id": mapping.entity_id,
+                    "timestamp": number / sample["sampling_rate"],
+                    "layer": mapping.layer,
+                    **{key: item.read({item.column: values[item.column][number]})
+                       for key, item in mapping.fields.items()},
+                }
+                for number in range(len(values["RSRP"]))
+            ]
+            start, end = fault["anomaly_duration"]["start"], fault["anomaly_duration"]["end"] + 1
+            parts = {"during": records[start:end], "rest": records[:start] + records[end:]}
+            if min(map(len, parts.values())) < MIN_RECORDS:
+                continue
+            for part, items in parts.items():
+                codes = tuple(sorted(item.code for item in run_pipeline(items).ranked_hypotheses))
+                found.append((f"{fault['type']}, {part}", codes))
+    return found
+
+
 def main() -> None:
     """Print how often each cause was found in each condition."""
     parser = argparse.ArgumentParser(description="Run the checks on the TelecomTS dataset.")
     parser.add_argument("folder", type=Path, help="Where the dataset is, or should be saved.")
     parser.add_argument("--download", action="store_true", help="Download missing files first.")
+    parser.add_argument("--synthetic", action="store_true", help="Use the artificial faults instead.")
     args = parser.parse_args()
-    if args.download:
-        download(args.folder)
-
     names = scenarios()
+    if args.download:
+        download(args.folder, synthetic_files() if args.synthetic else names)
+
     totals: Counter[str] = Counter()
     causes: dict[str, Counter[str]] = defaultdict(Counter)
     with ProcessPoolExecutor(3) as pool:
-        for found in pool.map(diagnose, repeat(args.folder), names, names.values()):
+        if args.synthetic:
+            results = pool.map(diagnose_synthetic, repeat(args.folder), synthetic_files())
+        else:
+            results = pool.map(diagnose, repeat(args.folder), names, names.values())
+        for found in results:
             for label, codes in found:
                 totals[label] += 1
                 causes[label].update(codes)
