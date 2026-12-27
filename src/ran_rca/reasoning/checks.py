@@ -147,6 +147,21 @@ class DiagnosticThresholds:
     ignores_load_correlation: float = 0.3
     #: First uplink symbols stronger than the last by more than this.
     symbol_slope_db: float = 6.0
+    # Limits for the 4G anchor cell of non-standalone 5G.
+    #: Average 4G signal strength below this.
+    weak_anchor_rsrp_dbm: float = -110.0
+    #: Average 4G SINR below this.
+    low_anchor_sinr_db: float = 0.0
+    #: Average load of the 4G cell above this.
+    high_anchor_load_pct: float = 90.0
+    #: Average share of failed attempts to add 5G above this.
+    high_nr_addition_failure_pct: float = 5.0
+    #: Unexpected losses of the 5G part, this many or more.
+    frequent_nr_leg_failure_count: int = 3
+    #: This many or more.
+    frequent_anchor_handover_count: int = 3
+    #: This many or more.
+    frequent_anchor_rlf_count: int = 3
     #: Long incidents are also examined in parts of this length; 0 turns it off.
     short_fault_minutes: float = 60.0
     #: Records compared on each side of a sudden change.

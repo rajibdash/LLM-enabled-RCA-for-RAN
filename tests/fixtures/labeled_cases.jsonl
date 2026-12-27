@@ -61,3 +61,7 @@
 {"id": "made-up-r51", "label": "R51", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "type": "alarm", "oran_fault_id": 24}]}
 {"id": "made-up-r52", "label": "R52", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "type": "alarm", "layer": "transport", "probable_cause": "Loss of signal", "alarm_severity": "critical"}]}
 {"id": "made-up-r53", "label": "R53", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "type": "alarm", "probable_cause": 121}]}
+{"id": "made-up-r54", "label": "R54", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "physical", "deployment_mode": "NSA", "anchor_rsrp_dbm": -119}]}
+{"id": "made-up-r55", "label": "R55", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "deployment_mode": "NSA", "anchor_prb_utilization_pct": 97}]}
+{"id": "made-up-r56", "label": "R56", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "deployment_mode": "NSA", "nr_addition_failure_pct": 22}]}
+{"id": "made-up-r57", "label": "R57", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "rrc", "deployment_mode": "NSA", "anchor_handover_count": 6}]}

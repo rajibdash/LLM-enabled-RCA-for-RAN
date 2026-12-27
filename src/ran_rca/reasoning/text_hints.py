@@ -54,6 +54,9 @@ _PHRASES = {
     "external_check": r"jammers?|jamming|illegal (?:repeater|transmitter)s?",
     "ducting_check": r"(?:atmospheric |tropospheric )?ducting",
     "blocked_path_check": r"(?:signal|antenna|line of sight) (?:is )?(?:blocked|obstructed)",
+    "anchor_signal_check": r"(?:weak|poor|bad) (?:4g|lte) (?:anchor|signal|coverage)",
+    "anchor_load_check": rf"(?:4g|lte) anchor{_GAP}(?:congested|overloaded)",
+    "nr_addition_check": r"(?:sgnb|scg|en-?dc|5g|nr) (?:addition|setup) (?:failures?|failed)|scg failures?",
     "transport_check": rf"(?:backhaul|fronthaul|midhaul|transport|microwave){_GAP}"
     r"(?:congestion|congested|down|failure|failed|fault|degraded|degradation|outage|saturated|overloaded"
     r"|packet loss)",

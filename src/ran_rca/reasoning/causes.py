@@ -3,7 +3,7 @@
 
 M1 to M7 follow the paper's sample case. The paper also counts an eighth
 candidate, M8, without describing it; here M8 is this project's own
-transport cause. R1 to R53 are not from the paper at all.
+transport cause. R1 to R57 are not from the paper at all.
 """
 from __future__ import annotations
 
@@ -380,6 +380,30 @@ CHECK_TO_CAUSE = {
         EvidenceLayer.UNKNOWN,
         "site_conditions",
     ),
+    "anchor_signal_check": (
+        "R54",
+        "The signal of the 4G anchor cell is weak or disturbed",
+        EvidenceLayer.PHYSICAL,
+        "anchor_signal",
+    ),
+    "anchor_load_check": (
+        "R55",
+        "The 4G anchor cell is overloaded",
+        EvidenceLayer.MAC_RLC,
+        "anchor_load",
+    ),
+    "nr_addition_check": (
+        "R56",
+        "5G cannot be added to the 4G connection, or is often lost",
+        EvidenceLayer.RRC,
+        "nr_addition",
+    ),
+    "anchor_change_check": (
+        "R57",
+        "The 4G anchor connection changes or fails often",
+        EvidenceLayer.RRC,
+        "anchor_change",
+    ),
 }
 
 #: Checks this project adds to the paper's causes. They are left out of the
@@ -400,6 +424,7 @@ SYMPTOM_CHECKS = frozenset(
         "beam_check",
         "rlc_check",
         "uplink_gap_check",
+        "nr_addition_check",
     }
 )
 
@@ -448,6 +473,8 @@ SAME_FAULT = (
     # The link behind the site is too slow.
     frozenset({"backhaul_check", "backhaul_delay_check", "microwave_check", "link_alarm_check"}),
     frozenset({"fronthaul_check", "link_alarm_check"}),
+    # The 4G connection is poor, which also interrupts 5G.
+    frozenset({"anchor_signal_check", "anchor_change_check", "nr_addition_check"}),
 )
 
 

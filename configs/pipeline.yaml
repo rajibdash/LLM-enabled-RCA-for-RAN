@@ -72,6 +72,13 @@ thresholds:
   follows_load_correlation: 0.7      # interference follows the load from this correlation
   ignores_load_correlation: 0.3      # interference is independent of the load below this correlation
   symbol_slope_db: 6                 # first uplink symbols stronger than the last by more than this
+  weak_anchor_rsrp_dbm: -110         # 4G anchor cell: average signal strength below this
+  low_anchor_sinr_db: 0              # 4G anchor cell: average SINR below this
+  high_anchor_load_pct: 90           # 4G anchor cell: average load above this
+  high_nr_addition_failure_pct: 5    # failed attempts to add 5G, average above this
+  frequent_nr_leg_failure_count: 3   # unexpected losses of the 5G part, this many or more
+  frequent_anchor_handover_count: 3  # handovers between 4G anchor cells, this many or more
+  frequent_anchor_rlf_count: 3       # radio link failures on the 4G anchor, this many or more
   short_fault_minutes: 60            # long incidents are also examined in parts of this length; 0: off
   change_samples: 5                  # records compared on each side of a sudden change
   sudden_change_db: 6                # smallest sudden change of signal, SINR or interference

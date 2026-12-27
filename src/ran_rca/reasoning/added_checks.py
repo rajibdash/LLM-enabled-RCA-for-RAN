@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Checks this project adds to the paper's causes (R1 to R53).
+"""Checks this project adds to the paper's causes (R1 to R57).
 
 Each one reads a common counter, alarm state or planning value. A check
 without data is left out of the result, so that "False" always means that the
@@ -7,6 +7,7 @@ value was measured and is fine. The limits are rules of thumb.
 """
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Callable
 from dataclasses import replace
@@ -19,6 +20,8 @@ from ran_rca.reasoning.values import numeric_values, truth_values
 
 if TYPE_CHECKING:
     from ran_rca.reasoning.checks import DiagnosticThresholds
+
+logger = logging.getLogger(__name__)
 
 _PERCENT = (0.0, 100.0)
 _POSITIVE = (0.0, math.inf)
@@ -87,6 +90,35 @@ _LIMITS = (
 )
 
 
+# In non-standalone 5G, a 4G cell (the anchor) controls the connection. These
+# values describe that 4G cell and the 5G part it adds. The valid range of the
+# 4G signal strength is the one 3GPP defines for LTE.
+_ANCHOR_LIMITS = (
+    _Limit("anchor_signal_check", "anchor_rsrp_dbm", mean, "below", "weak_anchor_rsrp_dbm", (-156, -44)),
+    _Limit("anchor_signal_check", "anchor_sinr_db", mean, "below", "low_anchor_sinr_db"),
+    _Limit(
+        "anchor_load_check", "anchor_prb_utilization_pct", mean, "above", "high_anchor_load_pct", _PERCENT
+    ),
+    _Limit(
+        "nr_addition_check",
+        "nr_addition_failure_pct",
+        mean,
+        "above",
+        "high_nr_addition_failure_pct",
+        _PERCENT,
+    ),
+    _Limit("nr_addition_check", "nr_leg_failure_count", max, "at least", "frequent_nr_leg_failure_count"),
+    _Limit(
+        "anchor_change_check", "anchor_handover_count", max, "at least", "frequent_anchor_handover_count"
+    ),
+    _Limit("anchor_change_check", "anchor_rlf_count", max, "at least", "frequent_anchor_rlf_count"),
+)
+
+#: Spellings of the two ways to run 5G, without spaces, hyphens and case.
+_STANDALONE = frozenset({"sa", "standalone"})
+_NON_STANDALONE = frozenset({"nsa", "nonstandalone", "endc"})
+
+
 #: Alarm states and other yes/no reports from the equipment.
 _FLAGS = (
     ("sync_check", "sync_lost"),
@@ -101,9 +133,10 @@ _FLAGS = (
 def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> dict[str, bool]:
     """Run every added check that has data."""
     found: list[tuple[str, bool | None]] = []
-    for item in _LIMITS:
+    anchored = _without_standalone(group)
+    for source, item in [(group, i) for i in _LIMITS] + [(anchored, i) for i in _ANCHOR_LIMITS]:
         low, high = item.valid
-        if values := _values(group, item.attribute, low, high):
+        if values := _values(source, item.attribute, low, high):
             value, limit = item.combine(values), getattr(thresholds, item.threshold)
             bad = {"below": value < limit, "above": value > limit, "at least": value >= limit}
             found.append((item.check, bad[item.bad_if]))
@@ -117,7 +150,7 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
         ("link_adaptation_check", _slow_despite_good_signal(group, "dl_mcs", thresholds.low_mcs, thresholds)),
         ("cqi_check", _slow_despite_good_signal(group, "cqi", thresholds.low_cqi, thresholds)),
         ("split_check", _slow_despite_good_signal(
-            group, "nr_traffic_share_pct", thresholds.low_nr_share_pct, thresholds
+            anchored, "nr_traffic_share_pct", thresholds.low_nr_share_pct, thresholds
         )),
         ("carrier_check", _carriers_missing(group)),
         ("branch_check", _branches_differ(group, thresholds.branch_imbalance_db)),
@@ -160,6 +193,36 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
 def _values(group: EvidenceGroup, key: str, low: float = 0.0, high: float = math.inf) -> list[float]:
     """Collect the numbers of one attribute that lie in the valid range."""
     return [v for v in numeric_values(group, key) if low <= v <= high]
+
+
+def _is_standalone(evidence: Evidence) -> bool | None:
+    """Read how 5G is run in one record, or ``None`` if that is not stated."""
+    raw = evidence.get("deployment_mode")
+    if raw is None:
+        return None
+    text = "".join(c for c in str(raw).casefold() if c.isalnum())
+    if text in _STANDALONE or text in _NON_STANDALONE:
+        return text in _STANDALONE
+    logger.warning("Ignoring deployment_mode=%r for entity %s: not SA or NSA", raw, evidence.entity_id)
+    return None
+
+
+def _without_standalone(group: EvidenceGroup) -> EvidenceGroup:
+    """Leave out the records of standalone 5G, which has no 4G anchor.
+
+    One cell can serve both kinds of users, so a record's own mode counts
+    first. A record without one follows its cell if that is only standalone.
+    """
+    modes = [_is_standalone(evidence) for evidence in group.evidences]
+    by_entity: dict[str, set[bool]] = {}
+    for evidence, mode in zip(group.evidences, modes, strict=True):
+        if mode is not None:
+            by_entity.setdefault(evidence.entity_id, set()).add(mode)
+    return _group([
+        evidence
+        for evidence, mode in zip(group.evidences, modes, strict=True)
+        if not (mode if mode is not None else by_entity.get(evidence.entity_id) == {True})
+    ])
 
 
 def _many_block_errors(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> bool | None:

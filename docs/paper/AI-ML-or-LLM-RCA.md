@@ -543,7 +543,7 @@ LLM-enabled-RCA-for-RAN/
 │       │   └── topology.py       # Works out which entities are connected
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
-│       │   ├── entries.py        # More built-in entries, for R20 to R53
+│       │   ├── entries.py        # More built-in entries, for R20 to R57
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
@@ -596,7 +596,8 @@ LLM-enabled-RCA-for-RAN/
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_text_search.py       # Search by meaning, with a stand-in model
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R53
+    ├── test_added_checks.py      # Checks R1 to R57
+    ├── test_anchor.py            # The 4G anchor cell of non-standalone 5G
     ├── test_alarms.py            # Standard O-RAN and 3GPP alarms
     ├── test_fields.py            # Warnings about likely mistakes in the data
     ├── test_periods.py           # Short faults in long incidents

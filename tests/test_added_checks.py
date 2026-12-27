@@ -205,6 +205,13 @@ def test_every_cause_has_knowledge_and_settings_match_the_defaults():
         ({"ue_throttled": True}, {"ue_throttled": False}, "R45"),
         ({"downlink_throughput_mbps": 148, "ue_max_throughput_mbps": 150},
          {"downlink_throughput_mbps": 100, "ue_max_throughput_mbps": 150}, "R45"),
+        ({"anchor_rsrp_dbm": -118}, {"anchor_rsrp_dbm": -100}, "R54"),
+        ({"anchor_sinr_db": -3}, {"anchor_sinr_db": 0}, "R54"),
+        ({"anchor_prb_utilization_pct": 96}, {"anchor_prb_utilization_pct": 90}, "R55"),
+        ({"nr_addition_failure_pct": 20}, {"nr_addition_failure_pct": 5}, "R56"),
+        ({"nr_leg_failure_count": 3}, {"nr_leg_failure_count": 2}, "R56"),
+        ({"anchor_handover_count": 3}, {"anchor_handover_count": 2}, "R57"),
+        ({"anchor_rlf_count": 3}, {"anchor_rlf_count": 2}, "R57"),
     ],
 )
 def test_each_check_separates_bad_from_fine(bad, fine, code):
@@ -240,9 +247,9 @@ def test_direction_and_tilt_are_compared_within_one_cell():
 
 
 def test_cause_codes_are_unique_and_complete():
-    """M1 to M8 and R1 to R53 each belong to exactly one check."""
+    """M1 to M8 and R1 to R57 each belong to exactly one check."""
     codes = [cause[0] for cause in CHECK_TO_CAUSE.values()]
-    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 54)])
+    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 58)])
 
 
 def test_healthy_cell_with_every_field_raises_no_alarm():
@@ -269,6 +276,9 @@ def test_healthy_cell_with_every_field_raises_no_alarm():
         "expected_dscp": 46, "microwave_rx_dbm": -41, "microwave_normal_rx_dbm": -40, "core_load_pct": 40,
         "subscription_limit_mbps": 1000, "server_delay_ms": 30, "tcp_retransmission_pct": 0.1,
         "ue_throttled": False, "ue_max_throughput_mbps": 2000,
+        "deployment_mode": "NSA", "anchor_rsrp_dbm": -85, "anchor_sinr_db": 12,
+        "anchor_prb_utilization_pct": 45, "anchor_handover_count": 0, "anchor_rlf_count": 0,
+        "nr_addition_failure_pct": 1, "nr_leg_failure_count": 0,
     }
     healthy["ul_interference_by_symbol_dbm"] = [-114] * 12
     # A few more records, so that interference can be compared with load.

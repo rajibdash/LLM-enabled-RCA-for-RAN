@@ -64,6 +64,15 @@ KNOWN_FIELDS: dict[str, tuple[float, float] | None] = {
     "subscription_limit_mbps": _SPEED,
     "ue_max_throughput_mbps": _SPEED,
     "ue_throttled": None,
+    # 4G anchor cell of non-standalone 5G
+    "deployment_mode": None,
+    "anchor_rsrp_dbm": (-156, -44),
+    "anchor_sinr_db": (-50, 60),
+    "anchor_prb_utilization_pct": _PERCENT,
+    "anchor_handover_count": _POSITIVE,
+    "anchor_rlf_count": _POSITIVE,
+    "nr_addition_failure_pct": _PERCENT,
+    "nr_leg_failure_count": _POSITIVE,
     # Position and mobility
     "ue_speed_kmh": (0, 1000),
     "ue_distance_km": (0, 300),

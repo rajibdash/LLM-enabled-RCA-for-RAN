@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Built-in knowledge for the causes R20 to R53, as (tag, title, text).
+"""Built-in knowledge for the causes R20 to R57, as (tag, title, text).
 
 Written for this project from general radio network knowledge.
 """
@@ -206,5 +206,29 @@ ENTRIES: tuple[tuple[str, str, str], ...] = (
         "Harmful conditions at the site",
         "Fire, smoke, water, ice, storm, vibration or cold can damage equipment or shut it "
         "down. Look after the safety of people first, then send someone to the site.",
+    ),
+    (
+        "anchor_signal",
+        "Weak 4G anchor signal",
+        "In non-standalone 5G, the phone needs a good 4G connection to keep 5G. Check coverage and "
+        "interference of the 4G cell, and whether a better 4G band can be the anchor.",
+    ),
+    (
+        "anchor_load",
+        "Overloaded 4G anchor cell",
+        "The 4G cell carries the control messages of non-standalone 5G and often part of the data. "
+        "Spread the anchor users over more 4G carriers, or move them to standalone 5G.",
+    ),
+    (
+        "nr_addition",
+        "5G not added or often lost",
+        "Check 5G coverage, the 4G to 5G neighbor relations, the measurement settings for adding 5G "
+        "and the X2 link between the 4G and 5G nodes.",
+    ),
+    (
+        "anchor_change",
+        "Unstable 4G anchor connection",
+        "When the anchor cell changes or its radio link fails, the 5G part may be released and added "
+        "again. Check the 4G handover settings and coverage.",
     ),
 )

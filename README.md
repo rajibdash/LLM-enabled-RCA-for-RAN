@@ -2,8 +2,8 @@
 
 <p align="center"><a href="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml"><img src="https://github.com/rajibdash/LLM-enabled-RCA-for-RAN/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&amp;logoColor=white" alt="Python 3.12+"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License: GPL v3"></a> <a href="docs/paper/AI-ML-or-LLM-RCA.pdf"><img src="https://img.shields.io/badge/paper-IEEE%20WCM-00629B?logo=ieee" alt="Paper: IEEE WCM"></a></p>
 
-Structured, evidence-grounded root cause analysis (RCA) for telecom RAN, 5G and
-6G networks. This is a reference implementation inspired by the paper *"Large
+Structured, evidence-grounded root cause analysis (RCA) for 5G radio access
+networks (RAN). 6G is [not covered yet](#5g-and-6g-coverage). This is a reference implementation inspired by the paper *"Large
 Language Models (LLMs) for Telecom Root Cause Analysis (RCA): A Structured
 Reasoning Framework for Evidence-Grounded Diagnosis"* (accepted by IEEE Wireless
 Communications Magazine).
@@ -41,7 +41,9 @@ Communications Magazine).
     - [Imperfect Data](#imperfect-data)
   - [Diagnostic Checks](#diagnostic-checks)
     - [Overloaded Cell (R7)](#overloaded-cell-r7)
+    - [4G Anchor Cell (R54 to R57)](#4g-anchor-cell-r54-to-r57)
     - [More About the Checks](#more-about-the-checks)
+    - [5G and 6G Coverage](#5g-and-6g-coverage)
   - [Causes of Throughput Drop](#causes-of-throughput-drop)
     - [Standard Alarms](#standard-alarms)
   - [Understanding the Output](#understanding-the-output)
@@ -96,6 +98,7 @@ idea.
 | 27 Dec 2026 | Import of CSV and 3GPP files, a [first run on real measurements](#first-run-on-real-measurements) and on [artificial faults](#artificial-faults), a better congestion check, and detection of [sudden changes](#sudden-changes) |
 | 27 Dec 2026 | [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP with three more checks (R51 to R53), short faults in long recordings, and warnings about likely mistakes in the data |
 | 27 Dec 2026 | Optional [search of tickets by meaning](#searching-text-by-meaning), a comparison with [a commercial 5G network](#commercial-5g-network), and [code to train a model](#training-a-model) as in the paper |
+| 27 Dec 2026 | Four checks for the [4G anchor cell](#4g-anchor-cell-r54-to-r57) (R54 to R57), and an overview of the [5G and 6G coverage](#5g-and-6g-coverage) |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -187,7 +190,7 @@ Last updated: 27 December 2026.
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 28 done, 6 partly done, 2 not done, 1 not planned.
+**Overview:** 29 done, 6 partly done, 7 not done, 1 not planned.
 
 **Pipeline**
 
@@ -196,8 +199,9 @@ not mean proven on a real network.
 | Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
 | Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
-| Added checks R1 to R53 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
-| [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 63 listed causes have a check, but some need data that is rarely collected |
+| Added checks R1 to R57 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
+| [4G anchor cell](#4g-anchor-cell-r54-to-r57) of non-standalone 5G | ✅ Done | Checks R54 to R57. Only tested with made-up cases |
+| [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 67 listed causes have a check, but some need data that is rarely collected |
 | Detection of [sudden changes](#sudden-changes) | ✅ Done | Compares a cell with its own earlier values. Reports that something happened, not why |
 | [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP | ✅ Done | All 41 common O-RAN radio unit alarms and 205 3GPP probable causes. Vendor-specific alarms are not included |
 | Warnings about likely mistakes in the data | ✅ Done | Unknown field names and [values with a suspicious unit](#imperfect-data) |
@@ -206,7 +210,7 @@ not mean proven on a real network.
 | Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
-| Knowledge base | ✅ Done | 60 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
+| Knowledge base | ✅ Done | 64 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
 | Links between connected cells | ✅ Done | Worked out from [shared sites, shared links and neighbor lists](#input-format), or supplied by you |
 | Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). An optional [search by meaning](#searching-text-by-meaning) found about a third of the causes in unseen made-up tickets, and was seldom wrong. Real tickets have not been tried |
@@ -221,8 +225,13 @@ not mean proven on a real network.
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
-| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 63 made-up cases |
+| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 67 made-up cases |
 | Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. A search in December 2026 found no public dataset of this kind |
+| Step-by-step questions to the model | ❌ Not done | The model gets one question with all check results. The paper describes staged checks |
+| Checking the model's reason against the data | ❌ Not done | Only the chosen cause is checked, so the reason can contain wrong values |
+| Solved incidents and examples for the model | ❌ Not done | It gets knowledge entries and your documents, but no similar past cases |
+| Recommended actions in the report | ❌ Not done | The paper's Fig. 1 shows them as output of an LLM. Here the report names causes only |
+| Learning from corrected diagnoses | ❌ Not done | Planned as the last stage of the [workflow](docs/rca-workflow.md) |
 | Larger language model | ❌ Not done | Only small models were tried, because larger ones need better hardware |
 | SEKA-FT model training | 🟡 Partly done | The [training code](#training-a-model) runs, but a small trial on simulated cases gave no useful model. The paper's model needs TeleLogs and a GPU |
 | Evaluation on TeleLogs | 🟡 Partly done | The [converter](#telelogs-benchmark) is written, but nothing has been measured. [Access](https://huggingface.co/datasets/netop/TeleLogs) must be requested with personal details |
@@ -234,7 +243,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 594 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
+| Automated tests | ✅ Done | 616 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -552,7 +561,7 @@ flowchart LR
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
 | Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. Incidents of connected entities refer to each other. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport, and in your own documents if you supply a folder. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 61 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 65 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -776,6 +785,12 @@ data does not fire:
 | `site_id`, `serving_gnodeb_id` | Name or number | Links between cells of one site |
 | `ul_interference_by_symbol_dbm` | List of dBm values, one per uplink symbol in time order, at least 6 | R49, R50 |
 | `oran_fault_id`, `probable_cause`, `alarm_severity`, `alarm_cleared`, `alarm_source` | See [Standard Alarms](#standard-alarms) | R4, R7, R10, R28, R33 to R36, R39, R51 to R53 |
+| `deployment_mode` | `NSA` or `SA` | R31, R54 to R57, which do not apply to standalone 5G |
+| `anchor_rsrp_dbm`, `anchor_sinr_db` | dBm, dB, measured on the 4G cell | R54 |
+| `anchor_prb_utilization_pct` | Percent of the 4G cell | R55 |
+| `nr_addition_failure_pct` | Percent of the attempts to add 5G | R56 |
+| `nr_leg_failure_count` | Count of unexpected losses of the 5G part | R56 |
+| `anchor_handover_count`, `anchor_rlf_count` | Count, on the 4G side | R57 |
 | Other fields for R20 to R50 | The unit is at the end of each name | See [Diagnostic Checks](#diagnostic-checks) |
 
 For M5 and M7, put the serving and neighbor values in the same record. Other
@@ -843,7 +858,7 @@ M1 to M7 follow the paper's example case. The
 explanations in the "why" column are general radio knowledge, not statements from the
 paper. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
-M8 and R1 to R53. By default every check runs; use `--ordered` for the
+M8 and R1 to R57. By default every check runs; use `--ordered` for the
 paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
@@ -886,7 +901,7 @@ paper's order.
 | R28 | Baseband or license limit | `baseband_load_pct` is above 90, or `license_usage_pct` is above 95 | The site cannot handle more traffic | Any |
 | R29 | Wrong or late quality reports | `cqi_age_ms` is above 160, or `cqi` is below 7 while the SINR is 15 or more | The cell chooses the wrong data rate | MAC/RLC |
 | R30 | RLC retransmissions | `rlc_retransmission_pct` is above 2 | Data is sent again with a long delay | MAC/RLC |
-| R31 | Poor 4G/5G split | `nr_traffic_share_pct` is below 50 while the SINR is 15 or more | The faster 5G link is hardly used | RRC |
+| R31 | Poor 4G/5G split | `nr_traffic_share_pct` is below 50 while the SINR is 15 or more. Not for standalone 5G | The faster 5G link is hardly used | RRC |
 | R32 | Poor load balancing | `prb_utilization_pct` is more than 40 above `neighbor_prb_utilization_pct` | Users stay on the busy cell | RRC |
 | R33 | Hardware fault | `hardware_alarm` is `true` | Faulty equipment transmits less or not at all | Any |
 | R34 | Overheating | `unit_temperature_c` is above 85 | Hot equipment lowers its power | Any |
@@ -909,8 +924,12 @@ paper's order.
 | R51 | Radio unit locked | O-RAN alarm 24, "Unit blocked" | An operator has switched the unit off, for example for maintenance | Any |
 | R52 | Faulty transmission link | A 3GPP alarm for a link, such as "Loss Of Signal" | Data is lost or the link is down. The alarm does not say which link it is | Transport |
 | R53 | Harmful conditions at the site | An alarm for fire, smoke, water, ice, storm, vibration, humidity or cold | Equipment is damaged or shuts down | Any |
+| R54 | Weak 4G anchor signal | Average `anchor_rsrp_dbm` is below -110, or average `anchor_sinr_db` is below 0 | 5G is kept only while the 4G connection works | Physical |
+| R55 | Overloaded 4G anchor cell | Average `anchor_prb_utilization_pct` is above 90 | Control messages, and data sent over 4G, have to wait | MAC/RLC |
+| R56 | 5G not added or often lost | Average `nr_addition_failure_pct` is above 5, or `nr_leg_failure_count` is 3 or more | The user falls back to 4G speed | RRC |
+| R57 | Unstable 4G anchor connection | `anchor_handover_count` or `anchor_rlf_count` is 3 or more | The 5G part may be released and added again each time | RRC |
 
-**R1 to R53 are this project's own**, with rules of thumb as limits. Tune them for your
+**R1 to R57 are this project's own**, with rules of thumb as limits. Tune them for your
 network in the [settings file](configs/pipeline.yaml). They appear in a report only if the
 value was measured, and `--ordered` leaves them out because they are not on the paper's
 path.
@@ -918,7 +937,7 @@ path.
 R4, R7, R10, R28, R33 to R36 and R39 also fire on a matching [standard alarm](#standard-alarms).
 R51 to R53 depend on one.
 
-R1, R2, R3, R5, R6, R9, R11, R22, R23 and R30 are often effects of another fault. For example, too much downtilt lowers
+R1, R2, R3, R5, R6, R9, R11, R22, R23, R30 and R56 are often effects of another fault. For example, too much downtilt lowers
 the SINR. They therefore rank below a root cause that was found and do not lower its score.
 If one of them is the only finding, look for what is behind it.
 
@@ -954,6 +973,24 @@ The second case does not fire if something else explains the low speed:
 
 All of these limits are rules of thumb. In 3GPP files, the user count is `DRB.MeanActiveUeDl` and
 the speed of each user is `DRB.UEThpDl`.
+
+### 4G Anchor Cell (R54 to R57)
+
+There are two ways to run 5G:
+
+| Mode | How it works | `deployment_mode` |
+|---|---|---|
+| Non-standalone | A 4G cell, the anchor, controls the connection, and a 5G cell is added for speed. A fault on the 4G side can therefore make 5G slow | `NSA` |
+| Standalone | The phone uses 5G alone | `SA` |
+
+- R54 to R57 look at the anchor. Their data must be measured on the **4G cell**, or while adding the 5G cell to it.
+- For standalone 5G they are skipped, and so is R31, because there is no 4G part. Without a mode, they run
+  whenever their data is there.
+- A cell can serve both kinds of users, so give each record its mode if you can. A record without one follows the
+  other records of its cell.
+- Many apps report one signal value without saying whether it is from 4G or 5G. Do not put 4G values into
+  `serving_ss_rsrp_dbm` or `serving_ss_sinr_db`, which are meant for 5G.
+- The limits are rules of thumb, and the checks have only met made-up cases.
 
 ### More About the Checks
 
@@ -993,13 +1030,26 @@ result instead of guessing. To tune the numeric thresholds, pass a
 `DiagnosticThresholds` object to
 [`ReasoningEngine`](src/ran_rca/reasoning/engine.py).
 
+### 5G and 6G Coverage
+
+| Area | Covered? |
+|---|---|
+| Common 5G radio faults: coverage, interference, mobility, beams, load, hardware | Yes |
+| Standard O-RAN and 3GPP alarms | Yes |
+| Non-standalone 5G with a 4G anchor | Yes, with R31 and R54 to R57. A fault of the X2 link between the 4G and 5G nodes has no check of its own |
+| Slice or QoS limits, energy saving | One simple check each, R27 and R17 |
+| Millimeter-wave bands | Not separately. The limits are meant for lower bands and may not fit |
+| Low-latency services, low-cost devices (RedCap), satellite access | No |
+| O-RAN management (SMO) and RAN controllers (RIC) | No connection to them |
+| **6G** | **No.** There are no finished 6G specifications yet, so checks and limits would be guesses |
+
 ## Causes of Throughput Drop
 
 This is an overview of what can lower a cell's throughput. It is general radio network
 knowledge, not taken from the paper. It covers the usual causes but cannot be complete,
 because equipment and sites differ.
 
-The project has a check for each of these 63 causes. The code shows which
+The project has a check for each of these 67 causes. The code shows which
 [check](#diagnostic-checks) is used. An earlier version listed 61, but one of them, "transport
 evidence next to a radio problem" (M8), is a prompt to look at the transport network and not a
 cause, so it was removed.
@@ -1011,7 +1061,7 @@ cause, so it was removed.
 
 | Data source | Needed for |
 |---|---|
-| Cell counters and drive tests | Most of M1 to M7, R1 to R16, R20 to R32 and R46 to R50 |
+| Cell counters and drive tests | Most of M1 to M7, R1 to R16, R20 to R32, R46 to R50 and R54 to R57 |
 | Planning data | R14, R18, R21 and R32 |
 | Equipment alarms and site monitoring | R10, R17, R28, R33 to R37 and R51 to R53 |
 | Transport monitoring | M8, R19 and R38 to R41 |
@@ -1072,6 +1122,9 @@ bring the information together but do not find anything new.
 | Carrier aggregation or dual connectivity not added, or dropped | R14 |
 | RLC retransmissions | R30 |
 | Poor split of traffic between 4G and 5G | R31 |
+| Weak or disturbed signal of the 4G anchor | R54 |
+| Overloaded 4G anchor cell | R55 |
+| 5G cannot be added to the 4G connection, or is lost | R56 |
 
 **Mobility**
 
@@ -1083,6 +1136,7 @@ bring the information together but do not find anything new.
 | A faster neighbor cell is not used | M7 |
 | Late, early or wrong-cell handovers | R11 |
 | Missing neighbor relations | R12 |
+| Frequent handovers or link failures of the 4G anchor | R57 |
 | Poor load balancing between cells | R32 |
 
 **Hardware and software**
@@ -1265,6 +1319,7 @@ not a probability.
 | Carriers switched off | R14 with R17 or R51 |
 | Slow link behind the site | R19, R38, R41, R52 |
 | Fiber or link fault inside the site | R39, R52 |
+| Poor 4G connection that also interrupts 5G | R54, R56, R57 |
 
 This grouping is the project's own choice. Two real faults from the same row, such as an
 overheated unit next to a separate hardware fault, are treated as one.
@@ -1504,7 +1559,7 @@ It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It
 `--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
 rules with and without a language model.
 
-The bundled file has 63 made-up cases: 62 with one obvious fault and one healthy cell. The pipeline gets
+The bundled file has 67 made-up cases: 66 with one obvious fault and one healthy cell. The pipeline gets
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
@@ -1542,7 +1597,7 @@ The authors ask not to share the dataset, so keep the files and converted cases 
 [TelecomTS](https://huggingface.co/datasets/AliMaatouk/TelecomTS) is an open dataset recorded
 on a 5G testbed. Its raw measurements were split into periods of 12.8 seconds. Only four of its
 columns match this project's fields: signal strength, uplink signal quality, block errors and
-resource block use. Of the 61 checks, only R2, R6 and R7 could therefore be tested.
+resource block use. Of all the checks, only R2, R6 and R7 could therefore be tested.
 
 | Condition | Periods | No cause found | R2 block errors | R6 weak signal | R7 overloaded |
 |---|---|---|---|---|---|
@@ -1927,7 +1982,9 @@ design goals; they have not been measured in a live network.
 
 - It explains low throughput. Dropped calls, failed connections, voice quality and delay are
   covered only where they also slow users down.
-- It is written for 5G. It has not been tested with 4G data, and its limits may not suit it.
+- It is written for 5G. Of 4G, it only looks at the [anchor cell](#4g-anchor-cell-r54-to-r57) of non-standalone 5G.
+- 6G, millimeter-wave limits, low-latency services, RedCap devices, satellite access and O-RAN controllers
+  are [not covered](#5g-and-6g-coverage).
 - It only finds the causes listed under [Diagnostic Checks](#diagnostic-checks). An unknown fault
   gives `M0`, or a wrong cause if it looks like a known one.
 - It suggests causes but no detailed repair steps, and it changes nothing in the network.
@@ -1989,6 +2046,8 @@ design goals; they have not been measured in a live network.
 - Knowledge entries explain a cause but do not affect its score.
 - Only [two small language models](#using-a-language-model) were tried, and they were often wrong.
   A model can answer differently each time, and its reason is not checked.
+- The model gets a single question and no similar solved cases. It cannot ask for more data, run a check
+  itself or recommend a repair.
 - The model sees at most 200 records of an incident: alarms, texts and settings first, then an even
   selection of measurements. The checks use all of them.
 - The paper's trained model, SEKA-FT, is not included. Its results do not apply to this code. The
@@ -2012,52 +2071,23 @@ design goals; they have not been measured in a live network.
 
 ## Technical Debt
 
-**Open**
+This section lists shortcuts in the code, tests and documentation that will cost extra work later. It
+does not repeat what is described elsewhere:
 
-| Issue | Effect |
-|---|---|
-| Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
-| Automated tests use made-up and sample data only | Real data may reveal other problems, as the [first run](#first-run-on-real-measurements) did |
-| Standard alarms are only tested with made-up cases | Real equipment may report them in another form |
-| The use of user counts for congestion is only tested with made-up cases | Its limits may not suit a real network |
+- what the tool cannot do for a user: [Limitations](#limitations)
+- features and measurements still to come: the ❌ and 🟡 rows of the [work items](#work-items)
 
-**Recently fixed**
-
-| Issue | Fix |
-|---|---|
-| Tickets in everyday words were not understood at all | Optional [search by meaning](#searching-text-by-meaning), which finds part of them |
-| M1 always fired on narrow carriers | `carrier_rbs` lowers the limit |
-| One record with a wrong clock could block a cell in a live feed | Times over a day ahead are ignored |
-| Cells that stopped sending stayed in memory | Removed after a day |
-| Many cells took disproportionately long | Connections are looked up in an index |
-| A long incident could exceed what a language model can read | At most 200 records are sent |
-| Numbers with a decimal comma were ignored | Converted if the meaning is clear |
-| Tests ran on Linux only | Also on macOS and Windows |
-| Only a few alarm flags were understood | The [alarm lists](#standard-alarms) of O-RAN WG4 and 3GPP are built in |
-| M1 to M8 were listed as "did not fire" without data | Listed as "Checks without data" |
-| Long recordings were only averaged as one incident | [Parts of an hour](#short-faults) are examined too |
-| Unknown field names and impossible values were not reported | Logged with a hint |
-| Sudden changes within the limits were not noticed | [Reported](#sudden-changes) with their time |
-| Congestion was judged by resource block use alone | The number of users and their speed count too |
-| Block errors of an almost idle cell counted as a fault | Ignored below 1% resource block use |
-| Vendor files had to be converted by hand | CSV and 3GPP XML files are read with a mapping file |
-| Connections between cells had to be supplied | Also worked out from sites, links and neighbor lists |
-| Several sources of interference could not be told apart | Separate checks, R47 to R50 |
-| Checks that describe the same fault lowered each other's score | They now [support each other](#understanding-the-output) |
-| The full list of checks appeared in every candidate | Listed once per report |
-| Antenna height was ignored | Used to rule out downtilt for users within or below the beam |
-| Each run handled one batch of input | `--follow` reads a continuous feed |
-| The language model settings file was not read by any code | Used by `--llm-config` |
-| Digital tilt was ignored | Added to mechanical tilt |
-| A record could have only one layer, so correct causes could stay unverified | `layer` also accepts a list |
-| Different cells and times were diagnosed together | Separate diagnosis for each entity and time window |
-| Unknown record types were treated as KPIs | Marked as unknown and logged |
-| Scoring penalties were fixed in the code | Set in the settings file or in Python |
-| PyYAML was installed but not used | Now reads the settings file |
-| Dependencies were listed twice | `requirements.txt` now points to `pyproject.toml` |
-| CI had no linting or type checks | Ruff and mypy run on every change |
-| Mixed timestamps and numbers stored as text stopped the run | Converted automatically |
-| Missing or invalid files caused a long error trace | Short error message |
+| Priority | Debt | Why it matters | What would settle it |
+|---|---|---|---|
+| High | Rules and test cases have the same author | A wrong idea about a fault is in both, so no test fails | Cases from someone else, best of all solved incidents |
+| High | One set of limits applies to all cells | Low band, mid band and millimeter wave need different limits | Limits for each band or group of cells in the settings file |
+| High | The instructions to the language model contradict each other | They ask for step-by-step reasoning over several causes, but the reply must be a single JSON object with one cause | A reply format with the steps, then a new comparison |
+| Medium | The language model and the search by meaning are only tested with stand-ins | A change that confuses a real model goes unnoticed | A small real model in a scheduled CI job |
+| Medium | A new check must be entered in up to six files | One of them is easily forgotten; tests find only some of these gaps | One definition for each check, from which the rest is derived |
+| Medium | Text recognition lags behind the checks: 30 of 65 causes have no built-in phrase, and 6 besides M8 have no example sentence for the search by meaning | Tickets about these causes are recognized less often or not at all | More phrases and examples, then a new measurement on unseen tickets |
+| Medium | Numbers and lists in this README are updated by hand | They can become outdated without anyone noticing | A documentation check in CI |
+| Low | The `evaluate_*` scripts have no automated tests | They can break when the package changes | Tests with a few sample records |
+| Low | The file tree is kept in this README and in the [paper notes](docs/paper/AI-ML-or-LLM-RCA.md) | Each new file needs two edits | Keep it in one place |
 
 ## Future Improvements
 
@@ -2065,9 +2095,8 @@ The [next steps](#work-items) come first. After those:
 
 1. Test the improved congestion check on real cells with user counts
 2. Notice gradual changes, and link sudden ones to standard alarms or changed settings at the same time
-3. Find more causes in free-text tickets, with examples from real ones or a more capable model
-4. Compare interference between sites, for example to confirm ducting
-5. Learn from operator feedback, and test hypotheses with simulators or network tools
+3. Compare interference between sites, for example to confirm ducting
+4. Close the gaps in the [5G coverage](#5g-and-6g-coverage), starting with the X2 link
 
 These are ideas, not commitments, and have no fixed dates.
 
@@ -2139,7 +2168,7 @@ LLM-enabled-RCA-for-RAN/
 │       │   └── topology.py       # Works out which entities are connected
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
-│       │   ├── entries.py        # More built-in entries, for R20 to R53
+│       │   ├── entries.py        # More built-in entries, for R20 to R57
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
@@ -2192,7 +2221,8 @@ LLM-enabled-RCA-for-RAN/
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_text_search.py       # Search by meaning, with a stand-in model
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R53
+    ├── test_added_checks.py      # Checks R1 to R57
+    ├── test_anchor.py            # The 4G anchor cell of non-standalone 5G
     ├── test_alarms.py            # Standard O-RAN and 3GPP alarms
     ├── test_fields.py            # Warnings about likely mistakes in the data
     ├── test_periods.py           # Short faults in long incidents
