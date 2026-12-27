@@ -529,19 +529,23 @@ LLM-enabled-RCA-for-RAN/
 │       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
 │       │   ├── normalizer.py     # Turns records into evidence
+│       │   ├── fields.py         # Known field names and believable values
 │       │   └── importer.py       # Reads CSV and 3GPP XML files
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       │   ├── correlator.py     # Groups evidence by entity and time
 │       │   └── topology.py       # Works out which entities are connected
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
-│       │   ├── entries.py        # More built-in entries, for R20 to R50
+│       │   ├── entries.py        # More built-in entries, for R20 to R53
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── added_checks.py   # Checks that are not in the paper
 │       │   ├── changes.py        # Sudden changes compared with earlier values
+│       │   ├── periods.py        # Short faults in long incidents
+│       │   ├── alarms.py         # Recognizes standard alarms
+│       │   ├── alarm_lists.py    # The O-RAN and 3GPP alarm lists
 │       │   ├── values.py         # Reads numbers, ignoring bad ones
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
@@ -575,7 +579,10 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R50
+    ├── test_added_checks.py      # Checks R1 to R53
+    ├── test_alarms.py            # Standard O-RAN and 3GPP alarms
+    ├── test_fields.py            # Warnings about likely mistakes in the data
+    ├── test_periods.py           # Short faults in long incidents
     ├── test_topology.py          # Links between connected cells
     ├── test_changes.py           # Sudden changes
     ├── test_live.py              # Continuous feeds

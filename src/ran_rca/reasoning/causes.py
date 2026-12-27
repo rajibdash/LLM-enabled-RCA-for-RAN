@@ -3,7 +3,7 @@
 
 M1 to M7 follow the paper's sample case. The paper also counts an eighth
 candidate, M8, without describing it; here M8 is this project's own
-transport cause. R1 to R50 are not from the paper at all.
+transport cause. R1 to R53 are not from the paper at all.
 """
 from __future__ import annotations
 
@@ -274,7 +274,7 @@ CHECK_TO_CAUSE = {
     ),
     "software_check": (
         "R36",
-        "Software crashes, or performance fell after an upgrade",
+        "Software or its files are faulty, or performance fell after an upgrade",
         EvidenceLayer.UNKNOWN,
         "software_fault",
     ),
@@ -362,6 +362,24 @@ CHECK_TO_CAUSE = {
         EvidenceLayer.PHYSICAL,
         "atmospheric_ducting",
     ),
+    "unit_locked_check": (
+        "R51",
+        "The radio unit has been locked by an operator",
+        EvidenceLayer.UNKNOWN,
+        "unit_locked",
+    ),
+    "link_alarm_check": (
+        "R52",
+        "The equipment reports a faulty transmission link",
+        EvidenceLayer.TRANSPORT,
+        "link_alarm",
+    ),
+    "site_check": (
+        "R53",
+        "Conditions at the site are harmful, such as fire, water, ice or cold",
+        EvidenceLayer.UNKNOWN,
+        "site_conditions",
+    ),
 }
 
 #: Checks this project adds to the paper's causes. They are left out of the
@@ -387,7 +405,14 @@ SYMPTOM_CHECKS = frozenset(
 
 #: Measured transport faults. Each says more than M8, which is only a hint.
 TRANSPORT_FAULTS = frozenset(
-    {"backhaul_check", "backhaul_delay_check", "fronthaul_check", "packet_setting_check", "microwave_check"}
+    {
+        "backhaul_check",
+        "backhaul_delay_check",
+        "fronthaul_check",
+        "packet_setting_check",
+        "microwave_check",
+        "link_alarm_check",
+    }
 )
 
 #: Checks that often describe one and the same fault from different sides.
@@ -419,8 +444,10 @@ SAME_FAULT = (
     frozenset({"overlap_check", "neighbor_load_check"}),
     # Carriers have been switched off.
     frozenset({"energy_saving_check", "carrier_check"}),
+    frozenset({"unit_locked_check", "carrier_check"}),
     # The link behind the site is too slow.
-    frozenset({"backhaul_check", "backhaul_delay_check", "microwave_check"}),
+    frozenset({"backhaul_check", "backhaul_delay_check", "microwave_check", "link_alarm_check"}),
+    frozenset({"fronthaul_check", "link_alarm_check"}),
 )
 
 

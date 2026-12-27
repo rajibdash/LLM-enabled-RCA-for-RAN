@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 
 from ran_rca.common.models import EvidenceGroup, EvidenceLayer, RootCauseHypothesis
 from ran_rca.reasoning.added_checks import find_plan_differences
+from ran_rca.reasoning.alarms import find_alarms
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE, TRANSPORT_FAULTS, same_fault
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
 from ran_rca.reasoning.decision_path import follow_decision_path
@@ -75,6 +76,7 @@ class ReasoningEngine:
             checks["transport_check"] = False
         # The paper's path uses measurements only, so text cannot add causes to it.
         hints = find_text_hints(group, self._phrases)
+        alarms = find_alarms(group)
         hypotheses: list[RootCauseHypothesis] = []
 
         for check_name, (code, description, layer, tag) in CHECK_TO_CAUSE.items():
@@ -89,6 +91,7 @@ class ReasoningEngine:
             fired = [name for name, value in checks.items() if value]
             for other in sorted(same_fault(check_name, fired) - {check_name}):
                 supporting.append(f"Fits with {CHECK_TO_CAUSE[other][0]}: {CHECK_TO_CAUSE[other][1]}")
+            supporting += [f"Alarm {alarm.label}" for alarm in alarms if alarm.check == check_name]
             if check_name == "plan_check":
                 supporting.extend(find_plan_differences(group) or [])
             hypotheses.append(

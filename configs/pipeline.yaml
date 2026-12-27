@@ -71,6 +71,7 @@ thresholds:
   follows_load_correlation: 0.7      # interference follows the load from this correlation
   ignores_load_correlation: 0.3      # interference is independent of the load below this correlation
   symbol_slope_db: 6                 # first uplink symbols stronger than the last by more than this
+  short_fault_minutes: 60            # long incidents are also examined in parts of this length; 0: off
   change_samples: 5                  # records compared on each side of a sudden change
   sudden_change_db: 6                # smallest sudden change of signal, SINR or interference
   sudden_change_pct: 20              # smallest sudden change of the block error rate

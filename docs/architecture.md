@@ -100,7 +100,7 @@ The `ReasoningEngine`:
    `low_rb_check`, `handover_check`, `distance_check`, `downtilt_check`,
    `interference_check`, `neighbor_check`, `transport_check` — directly mirroring the
    SEKA-FT decision-path-control checks from Section 4.2. `added_checks.py`
-   adds 50 more (R1 to R50) that are this project's own. They run only when measured and are left out of the ordered path.
+   adds 53 more (R1 to R53) that are this project's own. They run only when measured and are left out of the ordered path.
 2. Generates one `RootCauseHypothesis` per positive check
    (`generate_hypotheses`), grounding each in supporting knowledge-base
    documents, with a safe fallback "undetermined cause" hypothesis when no
@@ -112,6 +112,12 @@ The `ReasoningEngine`:
 
 `find_changes` in `changes.py` separately lists sudden changes of a cell's signal quality. They
 are shown in the report but create no hypothesis and change no score.
+
+`find_alarms` in `alarms.py` recognizes the O-RAN and 3GPP alarms listed in `alarm_lists.py`. A
+serious alarm makes its check fire; all alarms are shown in the report. `add_short_faults` in
+`periods.py` runs the checks again on parts of a long incident and adds causes that the average hides.
+In the ingestion step, `warn_about_fields` in `fields.py` logs unknown field names and values that
+cannot be right.
 
 ### `src/ran_rca/llm`
 

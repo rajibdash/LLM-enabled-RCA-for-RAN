@@ -61,14 +61,16 @@ def _strongest(
     values = [value for _, value in series]
     outliers = size // 5
     best: tuple[datetime, float, float] | None = None
-    widest = 0.0
+    widest = (0.0, False)
     for i in range(size, len(values) - size + 1):
         before, after = values[i - size : i], values[i : i + size]
         old, new = median(before), median(after)
         if abs(new - old) < smallest:
             continue
         # Medians stay the same next to the step; averages differ most at it.
-        distance = abs(fmean(after) - fmean(before))
+        # Of equal steps, prefer the one whose first value is already changed.
+        moved = abs(values[i] - new) < abs(values[i] - old)
+        distance = (round(abs(fmean(after) - fmean(before)), 9), moved)
         if distance <= widest:
             continue
         lower, upper = sorted((sorted(before), sorted(after)), key=median)

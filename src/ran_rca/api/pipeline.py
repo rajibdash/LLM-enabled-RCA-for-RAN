@@ -21,10 +21,13 @@ from ran_rca.correlation.correlator import (
     split_incidents,
 )
 from ran_rca.correlation.topology import collect_facts, find_connections
+from ran_rca.ingestion.fields import warn_about_fields
 from ran_rca.ingestion.normalizer import normalize_records
+from ran_rca.reasoning.alarms import find_alarms
 from ran_rca.reasoning.changes import find_changes
-from ran_rca.reasoning.checks import describe_symptom
+from ran_rca.reasoning.checks import checks_without_data, describe_symptom
 from ran_rca.reasoning.engine import ReasoningEngine
+from ran_rca.reasoning.periods import add_short_faults
 from ran_rca.validation.validator import ScoringSettings, verify_hypotheses
 
 
@@ -39,6 +42,7 @@ def diagnose(
     # ranking depends on.
     hypotheses = engine.generate_hypotheses(group)
     hypotheses = verify_hypotheses(hypotheses, group, scoring)
+    hypotheses = add_short_faults(hypotheses, group, engine, scoring)
     return RCAResult(
         incident_id=incident_id,
         ranked_hypotheses=engine.rank(hypotheses),
@@ -47,6 +51,8 @@ def diagnose(
         window_start=group.window_start,
         window_end=group.window_end,
         changes=find_changes(group, engine.thresholds),
+        alarms=find_alarms(group),
+        checks_without_data=checks_without_data(group),
     )
 
 
@@ -99,7 +105,9 @@ def run_pipeline(
     Returns:
         The ranked candidates. The list is empty if no record was usable.
     """
-    groups_by_entity = correlate_by_entity(normalize_records(raw_records))
+    evidences = normalize_records(raw_records)
+    warn_about_fields(evidences)
+    groups_by_entity = correlate_by_entity(evidences)
     all_groups = [group for groups in groups_by_entity.values() for group in groups]
     if not all_groups:
         return RCAResult(incident_id=incident_id)
@@ -121,7 +129,9 @@ def run_incidents(
     than one incident. The list is empty if no record was usable.
     """
     engine = engine or ReasoningEngine()
-    groups = split_incidents(normalize_records(raw_records), time_window)
+    evidences = normalize_records(raw_records)
+    warn_about_fields(evidences)
+    groups = split_incidents(evidences, time_window)
     if len(groups) == 1:
         return [diagnose(groups[0], incident_id, engine, scoring)]
 

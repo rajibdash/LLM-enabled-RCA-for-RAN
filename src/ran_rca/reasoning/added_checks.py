@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Checks this project adds to the paper's causes (R1 to R50).
+"""Checks this project adds to the paper's causes (R1 to R53).
 
 Each one reads a common counter, alarm state or planning value. A check
 without data is left out of the result, so that "False" always means that the
@@ -14,6 +14,7 @@ from statistics import correlation, mean
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from ran_rca.common.models import Evidence, EvidenceGroup
+from ran_rca.reasoning.alarms import find_alarms
 from ran_rca.reasoning.values import numeric_values, truth_values
 
 if TYPE_CHECKING:
@@ -146,6 +147,7 @@ def run_added_checks(group: EvidenceGroup, thresholds: DiagnosticThresholds) -> 
         ("external_check", _interference_from_outside(group, thresholds)),
         ("ducting_check", _interference_fades_over_symbols(group, thresholds)),
     ]
+    found += [(alarm.check, True) for alarm in find_alarms(group) if alarm.check]
     checks: dict[str, bool] = {}
     for name, result in found:
         if result is not None:
@@ -464,5 +466,7 @@ def _one(evidence: Evidence, key: str) -> list[float]:
     """Return the usable numbers of one attribute in one record. The value
     can be a single number or a list."""
     raw = evidence.get(key)
+    if raw is None:
+        return []  # By far the most common case in long recordings.
     items = raw if isinstance(raw, (list, tuple)) else [raw]
     return numeric_values(_group([replace(evidence, attributes={key: item}) for item in items]), key)

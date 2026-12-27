@@ -240,9 +240,9 @@ def test_direction_and_tilt_are_compared_within_one_cell():
 
 
 def test_cause_codes_are_unique_and_complete():
-    """M1 to M8 and R1 to R50 each belong to exactly one check."""
+    """M1 to M8 and R1 to R53 each belong to exactly one check."""
     codes = [cause[0] for cause in CHECK_TO_CAUSE.values()]
-    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 51)])
+    assert sorted(codes) == sorted([f"M{i}" for i in range(1, 9)] + [f"R{i}" for i in range(1, 54)])
 
 
 def test_healthy_cell_with_every_field_raises_no_alarm():
@@ -274,7 +274,9 @@ def test_healthy_cell_with_every_field_raises_no_alarm():
     # A few more records, so that interference can be compared with load.
     rows = [{**healthy, "prb_utilization_pct": 30 + 6 * i} for i in range(7)]
     top = _diagnose(*rows)[0]
-    assert set(top.checks) == set(CHECK_TO_CAUSE)
+    # These three depend on an alarm, so without one they do not appear.
+    alarm_only = {"unit_locked_check", "link_alarm_check", "site_check"}
+    assert set(top.checks) == set(CHECK_TO_CAUSE) - alarm_only
     assert [name for name, fired in top.checks.items() if fired] == []
 
 

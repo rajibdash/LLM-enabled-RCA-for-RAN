@@ -43,7 +43,9 @@ Communications Magazine).
     - [Overloaded Cell (R7)](#overloaded-cell-r7)
     - [More About the Checks](#more-about-the-checks)
   - [Causes of Throughput Drop](#causes-of-throughput-drop)
+    - [Standard Alarms](#standard-alarms)
   - [Understanding the Output](#understanding-the-output)
+    - [Short Faults](#short-faults)
     - [Sudden Changes](#sudden-changes)
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
@@ -88,6 +90,7 @@ idea.
 | 25 Dec 2026 | Live feeds, a list of 61 causes of throughput drop, and 45 more checks (R1 to R45) |
 | 27 Dec 2026 | Connections between cells worked out from ordinary records, five more checks (R46 to R50), and a test of small language models on free-text tickets |
 | 27 Dec 2026 | Import of CSV and 3GPP files, a [first run on real measurements](#first-run-on-real-measurements) and on [artificial faults](#artificial-faults), a better congestion check, and detection of [sudden changes](#sudden-changes) |
+| 27 Dec 2026 | [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP with three more checks (R51 to R53), short faults in long recordings, and warnings about likely mistakes in the data |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -177,7 +180,7 @@ Last updated: 27 December 2026.
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 26 done, 2 partly done, 7 not done.
+**Overview:** 28 done, 2 partly done, 7 not done.
 
 **Pipeline**
 
@@ -186,15 +189,17 @@ not mean proven on a real network.
 | Ingestion with cleaning of messy data | ✅ Done | Mixed timestamps, numbers as text, unknown types and layers |
 | Correlation by entity and time | ✅ Done | Each cell and time window gets its own diagnosis |
 | Diagnostic checks M1 to M8 | ✅ Done | M8 is this project's own definition |
-| Added checks R1 to R50 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
-| [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 60 listed causes have a check, but some need data that is rarely collected |
+| Added checks R1 to R53 | ✅ Done | Not from the paper. Each needs its own [data source](#causes-of-throughput-drop) |
+| [Causes of throughput drop](#causes-of-throughput-drop) | ✅ Done | All 63 listed causes have a check, but some need data that is rarely collected |
 | Detection of [sudden changes](#sudden-changes) | ✅ Done | Compares a cell with its own earlier values. Reports that something happened, not why |
+| [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP | ✅ Done | All 41 common O-RAN radio unit alarms and 205 3GPP probable causes. Vendor-specific alarms are not included |
+| Warnings about likely mistakes in the data | ✅ Done | Unknown field names and [values with a suspicious unit](#imperfect-data) |
 | Limits tuned to a real network | ❌ Not done | All limits except the paper's four are rules of thumb. The [testbed data](#first-run-on-real-measurements) is too narrow to tune them |
 | The paper's ordered decision path | ✅ Done | Optional, with `--ordered` |
 | Validation and scoring | ✅ Done | Related checks support each other; penalties can be changed |
 | Settings file | ✅ Done | Thresholds, scoring, time window and knowledge |
 | Text and JSON reports | ✅ Done | |
-| Knowledge base | ✅ Done | 57 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
+| Knowledge base | ✅ Done | 60 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
 | Links between connected cells | ✅ Done | Worked out from [shared sites, shared links and neighbor lists](#input-format), or supplied by you |
 | Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood: the [small models tried](#using-a-language-model) were wrong too often. A more capable model is needed |
@@ -209,7 +214,7 @@ not mean proven on a real network.
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
 | LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
-| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 60 made-up cases |
+| Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 63 made-up cases |
 | Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. `rca-evaluate` can already count false alarms |
 | Larger or trained language model | ❌ Not done | Only small untrained models were tried, and they were often wrong |
 | SEKA-FT model training | ❌ Not done | Needs TeleLogs and a GPU |
@@ -222,7 +227,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 390 tests, on Python 3.12 to 3.15 |
+| Automated tests | ✅ Done | 491 tests, on Python 3.12 to 3.15 |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -539,7 +544,7 @@ flowchart LR
 | Ingestion | [`ingestion`](src/ran_rca/ingestion/) | Converts each record into a common `Evidence` object with a type, network layer, entity and timestamp. Unusable records are skipped and logged. |
 | Correlation | [`correlation`](src/ran_rca/correlation/) | Separates evidence by network entity and time, starting a new incident after a gap of more than 15 minutes. Settings such as antenna tilt carry over to later incidents. Incidents of connected entities refer to each other. |
 | Retrieval | [`retrieval`](src/ran_rca/retrieval/) | Looks up supporting domain knowledge for each candidate in a small built-in knowledge base covering downtilt, handover, scheduling, interference and transport, and in your own documents if you supply a folder. |
-| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 58 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
+| Reasoning | [`reasoning`](src/ran_rca/reasoning/) | Runs up to 61 yes/no checks on the evidence and creates one candidate cause for each check that fires. Causes only mentioned in text are added with a low score. After validation, it ranks the candidates by score. |
 | Validation | [`validation`](src/ran_rca/validation/) | Lowers a candidate's score when other checks also fired or when its network layer has no evidence, then marks it verified or not. |
 
 ### Worked Example
@@ -595,7 +600,8 @@ Affected: cell-0
 Period: 2026-01-01T00:00:05+00:00 to 2026-01-01T00:00:10+00:00
 Symptom: Lowest downlink throughput 420.88 Mbps, below the 600 Mbps threshold
 Checks that fired: downtilt_check
-Checks that did not fire: speed_check, low_rb_check, handover_check, distance_check, interference_check, neighbor_check, transport_check, sinr_check, coverage_check, low_tilt_check, pci_confusion_check, overlap_check, blocked_path_check
+Checks that did not fire: speed_check, low_rb_check, handover_check, distance_check, interference_check, sinr_check, coverage_check, low_tilt_check, pci_confusion_check, overlap_check, blocked_path_check
+Checks without data: neighbor_check, transport_check
 
 #1 (score=1.000)
 Root cause candidate M3: Aggressive serving-cell downtilt causes edge coverage loss
@@ -759,6 +765,7 @@ data does not fire:
 | `backhaul_packet_loss_pct`, `backhaul_utilization_pct` | Percent | R19 |
 | `site_id`, `serving_gnodeb_id` | Name or number | Links between cells of one site |
 | `ul_interference_by_symbol_dbm` | List of dBm values, one per uplink symbol in time order, at least 6 | R49, R50 |
+| `oran_fault_id`, `probable_cause`, `alarm_severity`, `alarm_cleared`, `alarm_source` | See [Standard Alarms](#standard-alarms) | R4, R7, R10, R28, R33 to R36, R39, R51 to R53 |
 | Other fields for R20 to R50 | The unit is at the end of each name | See [Diagnostic Checks](#diagnostic-checks) |
 
 For M5 and M7, put the serving and neighbor values in the same record. Other
@@ -798,8 +805,8 @@ Start from one of these files:
   equipment may use others.
 - [telecomts.yaml](configs/import/telecomts.yaml) reads a public dataset.
 
-A column that is missing in the file is logged. A misspelled field name of this project is not
-noticed, so check that the expected checks appear in the report.
+A column that is missing in the file is logged. A misspelled field name of this
+project causes a [warning](#imperfect-data).
 
 ### Imperfect Data
 
@@ -810,6 +817,10 @@ noticed, so check that the expected checks appear in the report.
 - Numbers stored as text, such as `"90"`, are converted. Values that are not numbers,
   such as `"n/a"`, are ignored with a logged warning.
 - An unrecognized `type` or `layer` is kept as `unknown` and logged.
+- A field name that no check uses is logged once, with a suggestion if it looks misspelled.
+- A value outside the believable range, such as a positive RSRP, is logged once. So is a load
+  that never exceeds 1, because it may be a fraction instead of a percentage. The values are
+  still used as they are.
 
 ## Diagnostic Checks
 
@@ -818,7 +829,7 @@ M1 to M7 follow the paper's example case. The
 explanations in the "why" column are general radio knowledge, not statements from the
 paper. The paper gives limits for M1, M4 and M6; it
 gives none for handovers or downtilt, so those are this project's own, as is all of
-M8 and R1 to R50. By default every check runs; use `--ordered` for the
+M8 and R1 to R53. By default every check runs; use `--ordered` for the
 paper's order.
 
 | Code | Root cause | Fires when | Why it slows users down | Layer |
@@ -866,7 +877,7 @@ paper's order.
 | R33 | Hardware fault | `hardware_alarm` is `true` | Faulty equipment transmits less or not at all | Any |
 | R34 | Overheating | `unit_temperature_c` is above 85 | Hot equipment lowers its power | Any |
 | R35 | Power supply problem | `on_battery` is `true`, or `supply_voltage_v` is below 43 | The site may switch off carriers | Any |
-| R36 | Software fault or failed upgrade | `software_crashed` is `true`, or throughput is over 20% below `throughput_before_upgrade_mbps` | Restarts or bugs reduce performance | Any |
+| R36 | Software fault or failed upgrade | `software_crashed` is `true`, throughput is over 20% below `throughput_before_upgrade_mbps`, or an alarm reports faulty software, files or settings | Restarts or bugs reduce performance | Any |
 | R37 | Optimization functions in conflict | `son_change_count` is 5 or more | Settings never become stable | Any |
 | R38 | Backhaul delay or jitter | `backhaul_delay_ms` is above 20, or `backhaul_jitter_ms` is above 5 | TCP slows down | Transport |
 | R39 | Fronthaul problem | `fronthaul_error_count` is 10 or more, or `fronthaul_utilization_pct` is above 90 | Radio data is lost inside the site | Transport |
@@ -881,11 +892,17 @@ paper's order.
 | R48 | Passive intermodulation | `ul_interference_dbm` rises and falls with `prb_utilization_pct` (correlation of 0.7 or more) and exceeds -105 | Bad connectors or rust turn the cell's own signal into interference | Physical |
 | R49 | External interference | Average `ul_interference_dbm` is above -105, does not follow the load (correlation within ±0.3), and neither R10 nor R50 fires | A jammer or illegal repeater disturbs the uplink | Physical |
 | R50 | Atmospheric ducting | In `ul_interference_by_symbol_dbm`, the first third is more than 6 dB above the last third, and the peak exceeds -105 | Late signals from distant cells hit the first uplink symbols | Physical |
+| R51 | Radio unit locked | O-RAN alarm 24, "Unit blocked" | An operator has switched the unit off, for example for maintenance | Any |
+| R52 | Faulty transmission link | A 3GPP alarm for a link, such as "Loss Of Signal" | Data is lost or the link is down. The alarm does not say which link it is | Transport |
+| R53 | Harmful conditions at the site | An alarm for fire, smoke, water, ice, storm, vibration, humidity or cold | Equipment is damaged or shuts down | Any |
 
-**R1 to R50 are this project's own**, with rules of thumb as limits. Tune them for your
+**R1 to R53 are this project's own**, with rules of thumb as limits. Tune them for your
 network in the [settings file](configs/pipeline.yaml). They appear in a report only if the
 value was measured, and `--ordered` leaves them out because they are not on the paper's
 path.
+
+R4, R7, R10, R28, R33 to R36 and R39 also fire on a matching [standard alarm](#standard-alarms).
+R51 to R53 depend on one.
 
 R1, R2, R3, R5, R6, R9, R11, R22, R23 and R30 are often effects of another fault. For example, too much downtilt lowers
 the SINR. They therefore rank below a root cause that was found and do not lower its score.
@@ -967,7 +984,7 @@ This is an overview of what can lower a cell's throughput. It is general radio n
 knowledge, not taken from the paper. It covers the usual causes but cannot be complete,
 because equipment and sites differ.
 
-The project has a check for each of these 60 causes. The code shows which
+The project has a check for each of these 63 causes. The code shows which
 [check](#diagnostic-checks) is used. An earlier version listed 61, but one of them, "transport
 evidence next to a radio problem" (M8), is a prompt to look at the transport network and not a
 cause, so it was removed.
@@ -981,11 +998,11 @@ cause, so it was removed.
 |---|---|
 | Cell counters and drive tests | Most of M1 to M7, R1 to R16, R20 to R32 and R46 to R50 |
 | Planning data | R14, R18, R21 and R32 |
-| Equipment alarms and site monitoring | R10, R17, R28 and R33 to R37 |
+| Equipment alarms and site monitoring | R10, R17, R28, R33 to R37 and R51 to R53 |
 | Transport monitoring | M8, R19 and R38 to R41 |
 | Core, subscription, server or phone data | R27 and R42 to R45 |
 
-R10, R17, R33 and parts of R35, R36 and R45 only pass on what another system reports. They
+R10, R17, R33, R51 to R53 and parts of R35, R36 and R45 only pass on what another system reports. They
 bring the information together but do not find anything new.
 
 **Coverage and antenna**
@@ -1064,6 +1081,7 @@ bring the information together but do not find anything new.
 | Power supply problems | R35 |
 | Sleeping cell that raises no alarm | R16 |
 | Software bug or failed upgrade | R36 |
+| Fire, water, ice, storm or cold at the site | R53 |
 
 **Configuration**
 
@@ -1073,6 +1091,7 @@ bring the information together but do not find anything new.
 | Settings changed by mistake, or different from the plan | R18 |
 | Energy saving that switches off carriers or antennas | R17 |
 | Automatic optimization functions working against each other | R37 |
+| Radio unit locked by an operator | R51 |
 
 **Transport**
 
@@ -1083,6 +1102,7 @@ bring the information together but do not find anything new.
 | Fronthaul errors or too little capacity | R39 |
 | Wrong MTU size or QoS marking | R40 |
 | Microwave link fading in rain | R41 |
+| Broken or faulty transmission link | R52 |
 
 **Outside the RAN, but similar to the user**
 
@@ -1093,15 +1113,118 @@ bring the information together but do not find anything new.
 | Slow server or TCP problems | R44 |
 | Phone limits, overheating or battery saving | R45 |
 
+### Standard Alarms
+
+A record can carry an alarm as defined by O-RAN or 3GPP. The report lists the alarm, and a
+matching check names the cause:
+
+| List | Source | In this project |
+|---|---|---|
+| Common alarms of an O-RAN radio unit (O-RU) | O-RAN WG4 management plane, Annex A, published as [ETSI TS 104 023 V17.1.0](https://www.etsi.org/deliver/etsi_TS/104000_104099/104023/17.01.00_60/ts_104023v170100p.pdf) | All 41 |
+| Probable causes, for any equipment including O-DU, O-CU and gNB | [3GPP TS 28.111 V20.0.0](https://www.3gpp.org/ftp/Specs/archive/28_series/28.111/28111-k00.zip), Annex B | All 205; 115 support a cause and 90 are only listed |
+
+**This is not every alarm that exists.** Vendors define their own, and O-RAN reserves the numbers
+1000 to 65535 for them. Those are shown as "vendor-specific" and need the vendor's manual. The
+WG4 list covers the radio unit only.
+
+**What comes from where:** the numbers, names and severities are from the specifications. The link
+to a check and the "where to look first" column are this project's own, from general knowledge.
+They have only been tested with made-up alarms.
+
+| Field | Meaning |
+|---|---|
+| `oran_fault_id` | Number of the O-RAN alarm (`fault-id`) |
+| `probable_cause` | Number or English name of the 3GPP probable cause |
+| `alarm_severity` | `critical`, `major`, `minor`, `warning` or `cleared` |
+| `alarm_cleared` | `true` if the record reports the end of the alarm |
+| `alarm_source` | The faulty part, as text |
+
+```json
+{"entity_id": "ru-1", "timestamp": "2026-01-01T10:00:00", "type": "alarm", "layer": "physical", "oran_fault_id": 18, "alarm_severity": "critical", "alarm_source": "RU"}
+```
+
+- Alarms with severity `minor` or `warning` are listed but support no cause, because the unit
+  still works. So are messages that an alarm has ended.
+- An alarm that began and ended during the incident still supports its cause.
+- Without a severity, the alarm supports its cause unless O-RAN only allows `minor` for it.
+- Several alarms can come from one fault. The report does not say which came first in the chain.
+
+**O-RAN WG4 alarms**
+
+| No. | Alarm | Severity | Check | Where to look first |
+|---|---|---|---|---|
+| 1 | Unit temperature is high | Minor, major | R34 | Blocked airflow, dirty or failed fan, strong sun, failed air conditioning |
+| 2 | Unit dangerously overheating | Critical | R34 | As for high temperature. The unit switches off its carriers to protect itself |
+| 3 | Ambient temperature violation | Minor | R53 | Weather outside the unit's limits, failed cooling or heating of the cabinet |
+| 4 | Temperature too low | Critical, minor | R53 | Cold start, failed heater. During start-up the unit waits until it is warm |
+| 5 | Cooling fan broken | Critical, major | R34 | Worn or blocked fan, loose cable, failed fan supply |
+| 6 | No fan detected | Minor | R34 | Fan missing, wrong type, loose connector |
+| 7 | Tuning failure | Critical | R33 | Faulty filter motor or control, frequency outside the filter's range |
+| 8 | Filter unit faulty | Critical | R33 | Defective filter, water or mechanical damage |
+| 9 | Transmission quality deteriorated | Major | R33 | Ageing or overdriven amplifier, failed linearization, faulty transmitter |
+| 10 | RF Module overvoltage protection faulty | Minor | R33 | Protection used up by lightning or surges, bad grounding |
+| 11 | Configuring failed | Critical | R36 | Setting that the unit does not support, software error, hardware fault |
+| 12 | Critical file not found | Critical | R36 | Interrupted software download, damaged storage |
+| 13 | File not found | Major | R36 | Incomplete software package, damaged storage |
+| 14 | Configuration file corrupted | Major | R36 | Conflicting settings, interrupted update, damaged storage |
+| 15 | Unit out of order | Critical | R33 | General hardware or software failure. Reset first, then replace the unit |
+| 16 | Unit unidentified | Major | R33 | Damaged memory, missing product code or serial number |
+| 17 | No external sync source | Major | R10 | GNSS antenna or cable, blocked sky view, PTP or SyncE lost on the fronthaul |
+| 18 | Synchronization Error | Critical | R10 | Lost PTP, SyncE or GNSS for too long. The unit stops transmitting |
+| 19 | TX out of order | Critical | R33 | Failed amplifier or transmitter, internal connection |
+| 20 | RX out of order | Critical | R33 | Failed low-noise amplifier or receiver, internal connection |
+| 21 | Increased BER detected on the optical connection | Major | R39 | Dirty or bent fiber, weak or wrong optical module |
+| 22 | Post-test failed | Critical | R33 | Defective component found at power-on |
+| 23 | FPGA SW update failed | Major | R36 | Interrupted or damaged download, wrong software version |
+| 24 | Unit blocked | Critical | R51 | Locked by an operator, for example for maintenance, and not unlocked |
+| 25 | Reset Requested | Critical | R33 | Temporary internal fault that needs a reset. Look for a pattern if it repeats |
+| 26 | Power Supply Faulty | Minor, major, critical | R35 | Mains, rectifier or battery fault, loose or undersized power cable |
+| 27 | Power Amplifier faulty | Major, critical | R33 | Failed amplifier, often after overheating or high reflected power |
+| 28 | C/U-plane logical Connection faulty | Major | R39 | Fronthaul down or congested, wrong VLAN or MAC address, O-DU failure |
+| 29 | Transceiver Fault | Critical | R39 | Failed, unplugged or incompatible optical module |
+| 30 | Interface Fault | Major, critical | R33 | Failed port, damaged cable, wrong port settings |
+| 31 | Unexpected C/U-plane message content fault | Major, minor, warning | R39 | Settings or software versions of O-DU and O-RU do not match, packets damaged or late |
+| 32 | Triggering failure of antenna calibration | Major, critical | R33 | O-DU does not start the calibration, or the unit's self-calibration fails. Beams become inaccurate |
+| 33 | Dying Gasp | Critical | R35 | Sudden loss of power |
+| 34 | Clock source failure | Critical | R10 | Failed oscillator or clock input |
+| 35 | Lost O-DU ID based Supervision | Major | R39 | O-DU restarted or failed, fronthaul or management link down |
+| 36 | Rx Signal quality deteriorated | Major | R33 | Degraded receiver, water in connectors, strong interference |
+| 37 | High IQ Power | Major, critical | – | O-DU sends a too strong digital signal: wrong gain or power settings |
+| 38 | VSWR high | Minor, major | R4 | Loose, wet or damaged connector or feeder, faulty antenna |
+| 39 | Certificate About to Expire | Minor, major | – | Automatic renewal is not set up or fails. Radio traffic is not affected yet |
+| 40 | Certificate Expired | Critical | – | Not renewed in time. The management connection can be lost |
+| 41 | Generic Hardware Failure | Critical, major, minor | R33 | Undefined hardware fault. Read the additional information of the alarm |
+
+37, 39 and 40 are only listed, because they do not clearly explain low throughput.
+
+**3GPP probable causes that support a check**
+
+| Check | Probable causes |
+|---|---|
+| R7 | 308 Congestion |
+| R10 | 64 Synchronization Source Mismatch; 66 Timing Problem; 506 Clock synchronization problem; 518 Loss of synchronization |
+| R28 | 154 Out Of CPU Cycles; 310 CPU Cycles Limit Exceeded; 564 System resources overload |
+| R33 | 51 Back Plane Failure; 55 Line Card Problem; 56 Multiplexer Problem; 59 Processor Problem; 61 Receiver Failure; 62 Replaceable Unit Missing; 63 Replaceable Unit Type Mismatch; 67 Transmitter Failure; 68 Trunk Card Problem; 69 Replaceable Unit Problem; 301 Adapter Error; 315 Equipment Malfunction; 340 Receive Failure; 354 Transmit Failure; 503 Antenna problem; 507 Combiner problem; 511 Excessive transmitter output power; 523 Receiver antenna fault; 525 Receiver multicoupler failure; 526 Reduced transmitter output power; 528 Timeslot hardware failure; 529 Transceiver problem; 532 Transmitter antenna failure; 533 Transmitter antenna not adjusted; 536 Transmitter off frequency |
+| R34 | 102 Air Conditioning Failure; 107 Cooling Fan Failure; 117 Ventilation System Failure; 123 High Temperature; 321 Heating or Ventilation or Cooling System Problem; 350 Temperature Unacceptable; 510 Excessive receiver temperature; 512 Excessive transmitter temperature; 549 Cooling system failure |
+| R35 | 58 Power Problem; 104 Battery Discharging; 105 Battery Failure; 106 Commercial Power Failure; 110 Fuse Failure; 111 Generator Failure; 112 Low Battery Threshold; 114 Rectifier Failure; 115 Rectifier High Voltage; 116 Rectifier Low F Voltage; 127 Low Fuel; 504 Battery breakdown; 505 Battery charging fault; 520 Mains breakdown with battery back-up; 521 Mains breakdown without battery back-up; 522 Power supply failure; 535 Transmitter low voltage or current; 551 External power supply failure |
+| R36 | 152 Memory Mismatch; 153 Corrupt Data; 155 Software Environment Problem; 156 Software Download Failure; 302 Application Subsystem Failure; 307 Configuration or Customizing Error; 317 File Error; 332 Out of Memory; 346 Software Error; 347 Software Program Abnormally Terminated; 348 Software Program Error; 357 Version Mismatch; 508 Disk problem; 537 Database inconsistency; 538 File system call unsuccessful; 545 System call unsuccessful; 548 Watch dog timer expired |
+| R52 | 1 Alarm Indication Signal (AIS); 3 Degraded Signal; 4 Far End Receiver Failure (FERF); 5 Framing Error; 6 Loss Of Frame (LOF); 7 Loss Of Pointer (LOP); 8 Loss Of Signal (LOS); 9 Payload Type Mismatch; 11 Remote Alarm Interface; 12 Excessive Bit Error Rate (EBER); 13 Path Trace Mismatch; 14 Unavailable; 15 Signal Label Mismatch; 16 Loss Of Multi Frame; 17 Communications Receive Failure; 18 Communications Transmit Failure; 60 Protection Path Failure; 306 Communication Subsystem Failure; 325 LAN Error; 327 Local Node Transmission Error; 342 Remote Node Transmission Error; 501 A-bis to BTS interface failure; 502 A-bis to TRX interface failure; 516 Line interface failure; 517 Link failure; 552 External transmission device failure; 570 Local alarm indication; 571 Remote alarm indication; 574 Transmission error |
+| R53 | 120 Fire; 121 Flood; 124 High Wind; 125 Ice Build Up; 130 Low Temperature; 132 Smoke; 316 Excessive Vibration; 322 Humidity Unacceptable; 326 Leak Detection |
+
+The other 90 are only listed, such as door contacts, security events and general messages like
+"Threshold Crossed". All of them are in [alarm_lists.py](src/ran_rca/reasoning/alarm_lists.py).
+
 ## Understanding the Output
 
 Each report starts with the affected entity, the period covered and the throughput
-symptom, if throughput was supplied. It then lists once which checks fired and which did
-not. M1 to M8 are listed as not fired even if their data is missing, so this alone does not rule
-them out. Each candidate includes:
+symptom, if throughput was supplied. It then lists [alarms](#standard-alarms) and
+[sudden changes](#sudden-changes), and once for the whole report which checks fired and which did
+not. "Checks without data" names those of M1 to M8 that could not be judged, so these causes are
+not ruled out. R checks without data are left out. Each candidate includes:
 
 - **Root cause candidate:** the code and description of the suspected cause
 - **Found by:** the check behind the cause; missing if only text or a language model suggested it
+- **Only during:** shown if the cause was found only in [part of a long incident](#short-faults)
 - **Supporting evidence:** titles of the knowledge base entries behind the cause
 - **Contradicting evidence:** reasons to doubt it, shown only when there are any
 - **Confidence score:** a value from 0 to 1, and whether the candidate was verified
@@ -1124,8 +1247,9 @@ not a probability.
 | Bad connector | R4, R48 |
 | Neighbor cells disturb each other | R25, R47 |
 | Overheating, or a power problem, with a hardware alarm | R33 with R34 or R35 |
-| Carriers switched off | R14, R17 |
-| Slow link behind the site | R19, R38, R41 |
+| Carriers switched off | R14 with R17 or R51 |
+| Slow link behind the site | R19, R38, R41, R52 |
+| Fiber or link fault inside the site | R39, R52 |
 
 This grouping is the project's own choice. Two real faults from the same row, such as an
 overheated unit next to a separate hardware fault, are treated as one.
@@ -1154,7 +1278,8 @@ Incident ambiguous — Root Cause Analysis
 Affected: cell-7
 Period: 2026-01-01T00:00:00+00:00 to 2026-01-01T00:00:00+00:00
 Checks that fired: speed_check, low_rb_check, handover_check
-Checks that did not fire: distance_check, downtilt_check, interference_check, neighbor_check, transport_check
+Checks that did not fire: none
+Checks without data: distance_check, downtilt_check, interference_check, neighbor_check, transport_check
 
 #1 (score=0.700)
 Root cause candidate M4: Excessive UE mobility speed degrades throughput
@@ -1179,6 +1304,21 @@ Confidence score: 0.500 (verified=False)
 M2 is not verified because handovers belong to the RRC layer, and the only record
 is labeled as MAC. If the record also holds RRC data, as here, label it
 `"layer": ["mac", "rrc"]`.
+
+### Short Faults
+
+An average over many hours can hide a fault that lasted only one. Incidents longer than an hour
+are therefore also examined in overlapping parts of 60 minutes. A cause found only in some parts
+is added with the time:
+
+```text
+Only during: 2026-01-01T09:30:00+00:00 to 2026-01-01T11:15:00+00:00
+```
+
+- Set `short_fault_minutes` in the [settings file](configs/pipeline.yaml) to change the length of
+  the parts, or to 0 to switch this off.
+- A fault much shorter than a part can still be averaged away.
+- `--ordered` and M8 do not use the parts, and a language model does not see them.
 
 ### Sudden Changes
 
@@ -1309,7 +1449,7 @@ It prints accuracy, macro-F1, accuracy for each cause and every wrong answer. It
 `--ordered`, `--config`, `--knowledge`, `--llm-config` and `--json`, so you can compare the
 rules with and without a language model.
 
-The bundled file has 60 made-up cases: 59 with one obvious fault and one healthy cell. The pipeline gets
+The bundled file has 63 made-up cases: 62 with one obvious fault and one healthy cell. The pipeline gets
 all of them right, but this only shows that the command works. **It says nothing about
 accuracy on real faults.**
 
@@ -1321,7 +1461,7 @@ healthy cases for which it named a cause.
 [TelecomTS](https://huggingface.co/datasets/AliMaatouk/TelecomTS) is an open dataset recorded
 on a 5G testbed. Its raw measurements were split into periods of 12.8 seconds. Only four of its
 columns match this project's fields: signal strength, uplink signal quality, block errors and
-resource block use. Of the 58 checks, only R2, R6 and R7 could therefore be tested.
+resource block use. Of the 61 checks, only R2, R6 and R7 could therefore be tested.
 
 | Condition | Periods | No cause found | R2 block errors | R6 weak signal | R7 overloaded |
 |---|---|---|---|---|---|
@@ -1630,14 +1770,12 @@ design goals; they have not been measured in a live network.
   enough. It does not mean that the cause was confirmed.
 - The score does not consider how much data there is. One single record can give a score of 1.0.
 - `M0` does not mean that a cell is healthy. The data for the right check may be missing.
-- The checks M1 to M8 are listed as "did not fire" even if their data is missing. The other
-  checks are only listed if their value was measured.
+- The report names those of M1 to M8 that had no data. Missing data for the R checks is not shown.
 
 **How the checks work**
 
-- Most checks average a value over the whole incident. An incident ends only after a gap of more
-  than 15 minutes, so a week of 15-minute counters is one incident, and one bad hour in it can be
-  missed. Pass shorter periods to avoid this.
+- Most checks average a value over the whole incident and over [parts of an hour](#short-faults).
+  A fault that lasts only a few minutes can still be missed.
 - With hourly counters, each hour becomes its own incident with one record. Checks that need
   several records, such as R48 and [sudden changes](#sudden-changes), then cannot work. Raise
   `time_window_minutes` to join the hours.
@@ -1645,16 +1783,19 @@ design goals; they have not been measured in a live network.
   the limits are not noticed.
 - M1 expects at least 160 resource blocks, the paper's value. A narrower carrier cannot reach
   that: the testbed cell has about 106, so M1 would always fire. Lower the limit for such cells.
-- R10, R17, R33 and parts of R35, R36 and R45 only repeat what another system reports.
+- R10, R17, R33, R51 to R53 and parts of R35, R36 and R45 only repeat what another system reports.
 - R48 to R50 and some others need detailed measurements that many networks do not collect.
 - Checks that [describe the same fault](#understanding-the-output) support each other, so two
   separate faults of that kind can look like one.
 
 **Input data**
 
-- Units are not checked. A block error rate given as 0.9 instead of 90 percent is accepted and
-  looks healthy.
-- Unknown field names are not reported. A misspelled field has no effect, and its check stays silent.
+- [Suspicious units](#imperfect-data) are only noticed for impossible values and for loads that
+  never exceed 1. A block error rate given as 0.9 instead of 90 percent still looks healthy,
+  because 0.9 percent is a normal value.
+- [Standard alarms](#standard-alarms) must be supplied as fields. The program does not connect to
+  equipment or read NETCONF messages, and vendor-specific alarms are only listed.
+- An alarm shows what the equipment noticed. The fault behind it may be somewhere else.
 - Names must match exactly. `Cell-1` and `cell-1` are treated as two cells.
 - Without a correct `layer`, a cause is found but not verified in most cases.
 - Times without a zone are read as UTC, and clocks of different systems are assumed to agree.
@@ -1698,15 +1839,17 @@ design goals; they have not been measured in a live network.
 |---|---|
 | Automated tests use a stand-in model; the real one was tried by hand | Other models may answer in unexpected ways |
 | Automated tests use made-up and sample data only | Real data may reveal other problems, as the [first run](#first-run-on-real-measurements) did |
-| M1 to M8 are listed as "did not fire" without data | It looks as if these causes were ruled out |
-| Long recordings are averaged as one incident | A short fault in them can be missed |
-| Unknown field names and wrong units are not reported | A mistake in the data looks like a healthy cell |
+| Standard alarms are only tested with made-up cases | Real equipment may report them in another form |
 | The use of user counts for congestion is only tested with made-up cases | Its limits may not suit a real network |
 
 **Recently fixed**
 
 | Issue | Fix |
 |---|---|
+| Only a few alarm flags were understood | The [alarm lists](#standard-alarms) of O-RAN WG4 and 3GPP are built in |
+| M1 to M8 were listed as "did not fire" without data | Listed as "Checks without data" |
+| Long recordings were only averaged as one incident | [Parts of an hour](#short-faults) are examined too |
+| Unknown field names and impossible values were not reported | Logged with a hint |
 | Sudden changes within the limits were not noticed | [Reported](#sudden-changes) with their time |
 | Congestion was judged by resource block use alone | The number of users and their speed count too |
 | Block errors of an almost idle cell counted as a fault | Ignored below 1% resource block use |
@@ -1734,7 +1877,7 @@ design goals; they have not been measured in a live network.
 The [next steps](#work-items) come first. After those:
 
 1. Test the improved congestion check on real cells with user counts
-2. Notice gradual changes, and link sudden ones to alarms or changed settings at the same time
+2. Notice gradual changes, and link sudden ones to standard alarms or changed settings at the same time
 3. Understand free text in tickets, with a more capable language model
 4. Compare interference between sites, for example to confirm ducting
 5. Learn from operator feedback, and test hypotheses with simulators or network tools
@@ -1794,19 +1937,23 @@ LLM-enabled-RCA-for-RAN/
 │       ├── common/               # Shared data models (Evidence, RootCauseHypothesis, ...)
 │       ├── ingestion/            # Normalizes heterogeneous telemetry
 │       │   ├── normalizer.py     # Turns records into evidence
+│       │   ├── fields.py         # Known field names and believable values
 │       │   └── importer.py       # Reads CSV and 3GPP XML files
 │       ├── correlation/          # Cross-layer / cross-time evidence correlation
 │       │   ├── correlator.py     # Groups evidence by entity and time
 │       │   └── topology.py       # Works out which entities are connected
 │       ├── retrieval/            # Knowledge base retrieval (RAG-style grounding)
 │       │   ├── documents.py      # Knowledge entries
-│       │   ├── entries.py        # More built-in entries, for R20 to R50
+│       │   ├── entries.py        # More built-in entries, for R20 to R53
 │       │   └── retriever.py      # Search and lookup
 │       ├── prompts/              # Prompt templates / explanation builders
 │       ├── reasoning/            # Candidate root-cause generation & ranking
 │       │   ├── checks.py         # True/false diagnostic checks and thresholds
 │       │   ├── added_checks.py   # Checks that are not in the paper
 │       │   ├── changes.py        # Sudden changes compared with earlier values
+│       │   ├── periods.py        # Short faults in long incidents
+│       │   ├── alarms.py         # Recognizes standard alarms
+│       │   ├── alarm_lists.py    # The O-RAN and 3GPP alarm lists
 │       │   ├── values.py         # Reads numbers, ignoring bad ones
 │       │   ├── causes.py         # Root-cause catalogue
 │       │   ├── decision_path.py  # The paper's ordered checks
@@ -1840,7 +1987,10 @@ LLM-enabled-RCA-for-RAN/
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
-    ├── test_added_checks.py      # Checks R1 to R50
+    ├── test_added_checks.py      # Checks R1 to R53
+    ├── test_alarms.py            # Standard O-RAN and 3GPP alarms
+    ├── test_fields.py            # Warnings about likely mistakes in the data
+    ├── test_periods.py           # Short faults in long incidents
     ├── test_topology.py          # Links between connected cells
     ├── test_changes.py           # Sudden changes
     ├── test_live.py              # Continuous feeds

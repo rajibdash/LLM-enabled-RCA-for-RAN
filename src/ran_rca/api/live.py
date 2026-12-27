@@ -20,6 +20,7 @@ from ran_rca.api.pipeline import diagnose, gap
 from ran_rca.common.models import Evidence, EvidenceGroup, RCAResult
 from ran_rca.correlation.correlator import DEFAULT_TIME_WINDOW, is_standing, latest_window
 from ran_rca.correlation.topology import EntityFacts, collect_facts, find_connections
+from ran_rca.ingestion.fields import warn_about_fields
 from ran_rca.ingestion.normalizer import normalize_records
 from ran_rca.reasoning.engine import ReasoningEngine
 from ran_rca.validation.validator import ScoringSettings
@@ -55,6 +56,8 @@ class LiveMonitor:
         self._causes: dict[str, set[tuple[str, bool]]] = {}
         #: Sudden changes in the last diagnosis: the value and its direction.
         self._jumps: dict[str, set[tuple[str, bool]]] = {}
+        #: Fields already reported as unknown or not believable.
+        self._odd_fields: set[str] = set()
         self._changed: dict[str, None] = {}  # A dict keeps the order of arrival.
 
     def add(self, record: dict[str, Any]) -> None:
@@ -81,6 +84,7 @@ class LiveMonitor:
             # Dropping the rest here is what limits memory use.
             self._evidence[entity] = list(group.evidences)
             self._groups[entity] = group
+            warn_about_fields(group.evidences, self._odd_fields)
             self._facts[entity] = collect_facts(group)
             result = diagnose(group, f"{self.incident_id}/{entity}", self.engine, self.scoring)
             causes = {(h.code, h.verified) for h in result.ranked_hypotheses if h.code != "M0"}

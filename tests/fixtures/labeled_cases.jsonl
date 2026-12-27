@@ -58,3 +58,6 @@
 {"id": "made-up-r50", "label": "R50", "records": [{"entity_id": "cell-1", "layer": "physical", "timestamp": 0, "ul_interference_dbm": -98, "ul_interference_by_symbol_dbm": [-88, -90, -92, -94, -96, -98, -100, -102, -104, -106, -108, -110]}]}
 {"id": "made-up-r7-crowd", "label": "R7", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "active_users": 45, "downlink_throughput_mbps": 2.5, "prb_utilization_pct": 58}]}
 {"id": "made-up-healthy-download", "label": "healthy", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "layer": "mac", "active_users": 1, "downlink_throughput_mbps": 800, "prb_utilization_pct": 97}]}
+{"id": "made-up-r51", "label": "R51", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "type": "alarm", "oran_fault_id": 24}]}
+{"id": "made-up-r52", "label": "R52", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "type": "alarm", "layer": "transport", "probable_cause": "Loss of signal", "alarm_severity": "critical"}]}
+{"id": "made-up-r53", "label": "R53", "records": [{"entity_id": "cell-1", "timestamp": "2026-01-01T00:00:00", "type": "alarm", "probable_cause": 121}]}

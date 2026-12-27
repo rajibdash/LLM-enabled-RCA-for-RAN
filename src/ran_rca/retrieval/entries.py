@@ -1,5 +1,5 @@
 # Author: Rajib Dash
-"""Built-in knowledge for the causes R20 to R50, as (tag, title, text).
+"""Built-in knowledge for the causes R20 to R53, as (tag, title, text).
 
 Written for this project from general radio network knowledge.
 """
@@ -188,5 +188,23 @@ ENTRIES: tuple[tuple[str, str, str], ...] = (
         "Atmospheric ducting",
         "Signals from cells far away arrive late and disturb the first uplink symbols most. It "
         "depends on the weather and usually affects many TDD sites at once.",
+    ),
+    (
+        "unit_locked",
+        "Locked radio unit",
+        "An operator has locked the unit, so it does not transmit. Check for planned work and "
+        "unlock it when the work is finished.",
+    ),
+    (
+        "link_alarm",
+        "Faulty transmission link",
+        "Signal loss, framing errors or many bit errors on a link. Check fibers, connectors, "
+        "optical modules, microwave links and the equipment at the other end.",
+    ),
+    (
+        "site_conditions",
+        "Harmful conditions at the site",
+        "Fire, smoke, water, ice, storm, vibration or cold can damage equipment or shut it "
+        "down. Look after the safety of people first, then send someone to the site.",
     ),
 )

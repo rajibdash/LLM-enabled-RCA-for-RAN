@@ -19,7 +19,7 @@ from ran_rca.common.models import EvidenceGroup, RootCauseHypothesis
 from ran_rca.llm.client import LLMError
 from ran_rca.prompts.templates import SYSTEM_PROMPT, build_context_block
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
-from ran_rca.reasoning.checks import DiagnosticThresholds
+from ran_rca.reasoning.checks import DiagnosticThresholds, checks_without_data
 from ran_rca.reasoning.decision_path import ORDERED_CHECKS, remaining_causes
 from ran_rca.reasoning.engine import ReasoningEngine
 from ran_rca.retrieval.documents import KnowledgeDocument
@@ -45,7 +45,12 @@ def build_decision_prompt(
     documents: list[KnowledgeDocument],
 ) -> str:
     """Build the question: evidence, check results, knowledge and causes."""
-    results = "\n".join(f"  {name}: {value}" for name, value in checks.items())
+    # Without this, the model would read a missing measurement as a good one.
+    missing = checks_without_data(group)
+    results = "\n".join(
+        f"  {name}: {'not measured' if name in missing and not value else value}"
+        for name, value in checks.items()
+    )
     knowledge = "\n".join(f"  - {doc.title}: {doc.text}" for doc in documents) or "  none"
     causes = "\n".join(f"  {code}: {_CAUSES[code][1]}" for code in codes)
     return (

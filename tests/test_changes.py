@@ -101,3 +101,10 @@ def test_long_recordings_are_fast_enough():
     start = time.perf_counter()
     run_pipeline(records)
     assert time.perf_counter() - start < 20  # Usually below 2
+
+
+def test_short_step_gets_the_time_of_its_first_changed_value():
+    """Four changed values make two places equally likely; the later is right."""
+    values = [5] * 10 + [60] * 4 + [5] * 10
+    records = [{"entity_id": "c", "timestamp": i, "dl_bler_pct": v} for i, v in enumerate(values)]
+    assert run_pipeline(records).changes[0].timestamp.timestamp() == 10

@@ -144,6 +144,8 @@ class DiagnosticThresholds:
     ignores_load_correlation: float = 0.3
     #: First uplink symbols stronger than the last by more than this.
     symbol_slope_db: float = 6.0
+    #: Long incidents are also examined in parts of this length; 0 turns it off.
+    short_fault_minutes: float = 60.0
     #: Records compared on each side of a sudden change.
     change_samples: int = 5
     #: Smallest sudden change of signal strength, SINR or interference.
@@ -252,6 +254,32 @@ def describe_symptom(
     lowest = min(values)
     relation = "below" if lowest < target else "not below"
     return f"Lowest downlink throughput {lowest:g} Mbps, {relation} the {target:g} Mbps threshold"
+
+
+def checks_without_data(group: EvidenceGroup) -> list[str]:
+    """Name the checks M1 to M8 whose data is missing.
+
+    ``run_diagnostic_checks`` reports them as ``False``, as in the paper. That
+    must not be read as "measured and fine". The added checks need no such
+    list, because they are left out if they have no data.
+    """
+    evidences = group.evidences
+
+    def together(*names: str) -> bool:
+        """True if one record has all of these fields."""
+        return any(all(e.get(name) is not None for name in names) for e in evidences)
+
+    measured = {
+        "speed_check": together("ue_speed_kmh"),
+        "low_rb_check": together("scheduled_rbs"),
+        "handover_check": together("handover_count"),
+        "distance_check": together("ue_distance_km"),
+        "downtilt_check": together("mechanical_downtilt_deg") or together("digital_tilt_deg"),
+        "interference_check": together("pci_mod_collision") or together("serving_pci", "neighbor_pcis"),
+        "neighbor_check": together("downlink_throughput_mbps", "neighbor_throughput_mbps"),
+        "transport_check": EvidenceLayer.TRANSPORT in group.covered_layers(),
+    }
+    return [name for name, found in measured.items() if not found]
 
 
 def run_diagnostic_checks(

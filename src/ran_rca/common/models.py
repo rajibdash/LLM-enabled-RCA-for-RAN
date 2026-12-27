@@ -133,6 +133,8 @@ class RootCauseHypothesis:
     model_reason: str = ""
     #: Name of the check that found this cause; empty if none did.
     check: str = ""
+    #: When the cause was present, if not during the whole incident.
+    periods: list[tuple[datetime, datetime]] = field(default_factory=list)
 
     def explain(self, with_checks: bool = True) -> str:
         """Produce a short, explainable-output style summary.
@@ -143,6 +145,10 @@ class RootCauseHypothesis:
         lines = [f"Root cause candidate {self.code}: {self.description}"]
         if self.check:
             lines.append(f"Found by: {self.check}")
+        if self.periods:
+            shown = [f"{start.isoformat()} to {end.isoformat()}" for start, end in self.periods[:3]]
+            more = f"; and {len(self.periods) - 3} more" if len(self.periods) > 3 else ""
+            lines.append(f"Only during: {'; '.join(shown)}{more}")
         if self.checks and with_checks:
             checks_str = ", ".join(f"{k}={v}" for k, v in self.checks.items())
             lines.append(f"Diagnostic checks: {checks_str}")
@@ -178,6 +184,31 @@ class SuddenChange:
 
 
 @dataclass
+class StandardAlarm:
+    """An alarm from the O-RAN or 3GPP lists."""
+
+    entity_id: str
+    label: str
+    timestamp: datetime
+    #: As reported, or the severities that the O-RAN list allows.
+    severity: str = ""
+    source: str = ""
+    cleared: bool = False
+    #: The check it supports; empty if it is only listed.
+    check: str = ""
+    #: Where to look first.
+    reasons: str = ""
+
+    def describe(self) -> str:
+        """Return the alarm as readable text."""
+        details = ", ".join(filter(None, (self.severity, "ended" if self.cleared else "")))
+        text = f"{self.label}" + (f" ({details})" if details else "")
+        text += f" on {self.entity_id}" + (f", {self.source}" if self.source else "")
+        text += f" at {self.timestamp.isoformat()}"
+        return text + (f". Possible reasons: {self.reasons}" if self.reasons and not self.cleared else "")
+
+
+@dataclass
 class RCAResult:
     """Final, ranked output of the RCA pipeline for a given incident."""
 
@@ -193,11 +224,24 @@ class RCAResult:
     related_reasons: dict[str, str] = field(default_factory=dict)
     #: Sudden changes. They show that something happened, not why.
     changes: list[SuddenChange] = field(default_factory=list)
+    #: Alarms from the O-RAN and 3GPP lists, whether or not they explain the problem.
+    alarms: list[StandardAlarm] = field(default_factory=list)
+    #: Checks that could not be judged, because their data is missing.
+    checks_without_data: list[str] = field(default_factory=list)
 
     @property
     def top_hypothesis(self) -> RootCauseHypothesis | None:
         """The highest-ranked candidate, or ``None`` if there are none."""
         return self.ranked_hypotheses[0] if self.ranked_hypotheses else None
+
+    def check_results(self) -> dict[str, bool]:
+        """Return every check with its result. One that fired only during a
+        part of the incident counts as fired."""
+        results: dict[str, bool] = {}
+        for hypothesis in self.ranked_hypotheses:
+            for name, fired in hypothesis.checks.items():
+                results[name] = results.get(name, False) or fired
+        return results
 
     def explain(self) -> str:
         """Return the full report as readable text, best candidate first."""
@@ -214,13 +258,17 @@ class RCAResult:
             reasons = self.related_reasons
             names = [f"{name} ({reasons.get(name, 'connected')})" for name in self.related_incidents]
             lines.append(f"Related incidents: {', '.join(names)}")
+        lines += [f"Alarm: {alarm.describe()}" for alarm in self.alarms]
         lines += [f"Sudden change: {change.describe()}" for change in self.changes]
         # Every candidate comes from the same checks, so they are listed once.
-        checks = self.ranked_hypotheses[0].checks
+        checks = self.check_results()
+        missing = [name for name in self.checks_without_data if checks.get(name) is False]
         for title, wanted in (("Checks that fired", True), ("Checks that did not fire", False)):
-            names = [name for name, fired in checks.items() if fired is wanted]
+            names = [name for name, fired in checks.items() if fired is wanted and name not in missing]
             if checks:
                 lines.append(f"{title}: {', '.join(names) or 'none'}")
+        if missing:
+            lines.append(f"Checks without data: {', '.join(missing)}")
         for rank, hyp in enumerate(self.ranked_hypotheses, start=1):
             lines.append(f"\n#{rank} (score={hyp.score:.3f})")
             lines.append(hyp.explain(with_checks=False))
@@ -236,6 +284,18 @@ class RCAResult:
             "symptom": self.symptom,
             "related_incidents": self.related_incidents,
             "related_reasons": self.related_reasons,
+            "alarms": [
+                {
+                    "entity_id": alarm.entity_id,
+                    "alarm": alarm.label,
+                    "timestamp": alarm.timestamp.isoformat(),
+                    "severity": alarm.severity,
+                    "source": alarm.source,
+                    "cleared": alarm.cleared,
+                    "possible_reasons": alarm.reasons,
+                }
+                for alarm in self.alarms
+            ],
             "changes": [
                 {
                     "entity_id": change.entity_id,
@@ -246,6 +306,7 @@ class RCAResult:
                 }
                 for change in self.changes
             ],
+            "checks_without_data": self.checks_without_data,
             "hypotheses": [
                 {
                     "code": hyp.code,
@@ -253,6 +314,7 @@ class RCAResult:
                     "layer": hyp.layer.value,
                     "score": round(hyp.score, 3),
                     "verified": hyp.verified,
+                    "periods": [[start.isoformat(), end.isoformat()] for start, end in hyp.periods],
                     "checks": hyp.checks,
                     "supporting_evidence": hyp.supporting_evidence,
                     "contradicting_evidence": hyp.contradicting_evidence,
