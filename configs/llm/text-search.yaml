@@ -1,0 +1,24 @@
+# Search tickets, logs and alarm texts by meaning. Use with:
+#   rca-pipeline evidence.json --text-config configs/llm/text-search.yaml
+#
+# Texts that contain none of the known phrases are sent to base_url, so use a
+# server you trust with your data. With Ollama, run this first:
+#   ollama pull nomic-embed-text
+
+model:
+  name: "nomic-embed-text"
+  base_url: "http://localhost:11434/v1"
+  timeout_seconds: 60
+
+# A text suggests a cause only if both limits are met. They were chosen for
+# nomic-embed-text; another model needs its own.
+limits:
+  min_similarity: 0.75   # similarity to the closest example sentence; 0.65 finds more, but is wrong more often
+  min_lead: 0.02         # distance to the second closest cause
+
+# Your own solved tickets, for each cause. NONE marks texts without a fault.
+# They are used in addition to the built-in sentences. Example:
+# examples:
+#   R41: ["Hop to the hub site drops during storms"]
+#   NONE: ["Quarterly site visit completed"]
+examples: {}

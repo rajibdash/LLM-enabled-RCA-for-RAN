@@ -49,6 +49,7 @@ Communications Magazine).
     - [Sudden Changes](#sudden-changes)
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
+    - [Searching Text by Meaning](#searching-text-by-meaning)
   - [Measuring Accuracy](#measuring-accuracy)
     - [TeleLogs Benchmark](#telelogs-benchmark)
     - [First Run on Real Measurements](#first-run-on-real-measurements)
@@ -203,7 +204,7 @@ not mean proven on a real network.
 | Knowledge base | ✅ Done | 60 built-in entries, your own, and keyword search over a folder of text files. No specifications are included |
 | Downtilt check (M3) | ✅ Done | Uses mechanical and digital tilt, antenna height, user distance and, if supplied, beam width |
 | Links between connected cells | ✅ Done | Worked out from [shared sites, shared links and neighbor lists](#input-format), or supplied by you |
-| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). Free text is not understood: the [small models tried](#using-a-language-model) were wrong too often. A more capable model is needed |
+| Analysis of alarm, log and ticket text | 🟡 Partly done | Finds known English phrases, denials and [phrases you add](#diagnostic-checks). An optional [search by meaning](#searching-text-by-meaning) found about a third of the causes in unseen made-up tickets, and was seldom wrong. Real tickets have not been tried |
 | Live data feeds | ✅ Done | `--follow` reads a continuous stream |
 | Import from vendor systems | ✅ Done | [CSV tables and 3GPP XML files](#importing-vendor-files), with a mapping file for the counter names. Not tried with a real vendor export |
 
@@ -228,12 +229,12 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 540 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
+| Automated tests | ✅ Done | 575 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
 | Paper summary with all figures | ✅ Done | |
-| Publishing to PyPI or a container registry | 🟡 Partly done | A [workflow](.github/workflows/release.yml) publishes the Docker image to GitHub when a version tag is pushed. Nothing has been published yet, and PyPI needs an account |
+| Publishing to PyPI or a container registry | 🟡 Partly done | Workflows for the [Docker image](.github/workflows/release.yml) and [PyPI](.github/workflows/pypi.yml) are [ready](#building-the-package) but have never run. Nothing has been published yet, and PyPI needs an account |
 
 **Next steps, in order**
 
@@ -628,6 +629,7 @@ rca-pipeline path/to/evidence.json --incident-id my-incident
 | `--config FILE` | Use a settings file, such as [`pipeline.yaml`](configs/pipeline.yaml) |
 | `--knowledge FOLDER` | Search your own `.md` and `.txt` files, such as site guides or past incident reports, and list the matching passages for each cause |
 | `--llm-config FILE` | Also ask a [language model](#using-a-language-model) |
+| `--text-config FILE` | Also [search tickets and logs by meaning](#searching-text-by-meaning) |
 | `--follow` | Keep reading records from standard input and report changes |
 | `--json` | Print the result as JSON for use in other tools |
 
@@ -973,7 +975,8 @@ ground and a phone 1.5 m above it.
 mention is added as supporting evidence. If not, the cause is listed with a score of at
 most 0.1 and is never verified. Denied phrases, such as "no ping-pong" or "ping-pong was not
 seen", are skipped. With `--ordered`, text does not add causes. Add your own phrases, in any
-language, under `text_phrases` in the [settings file](configs/pipeline.yaml).
+language, under `text_phrases` in the [settings file](configs/pipeline.yaml). Tickets in other words can
+be [searched by meaning](#searching-text-by-meaning).
 
 M8 only shows that transport evidence is present, not that the transport network is
 faulty. Treat it as a prompt to look there. If transport data shows a fault, R19 or R38 to R41
@@ -1435,8 +1438,48 @@ An answer counted as right if it was any cause that fits the ticket. On the
 15 other tickets, used while preparing the test, the 1.5B model got 4 right and the 3B model 9.
 In earlier trials with different tickets, asking for codes such as M6 instead of plain names
 gave at most 6 of 20 right. Because more than a third of the answers named
-a wrong cause, this was not built into the pipeline. The phrase search misses more but did not
-mislead. A larger model may do better; that has not been tested.
+a wrong cause, this was not built into the pipeline. The [search by meaning](#searching-text-by-meaning)
+is used instead.
+
+### Searching Text by Meaning
+
+The phrase search misses tickets in everyday words. As an option, an embedding model compares each
+sentence of a ticket with example sentences for each cause. It only judges how similar two texts
+are, so it cannot invent a cause, and it runs on an ordinary laptop. With Ollama:
+
+```bash
+ollama pull nomic-embed-text
+rca-pipeline path/to/evidence.json --text-config configs/llm/text-search.yaml
+```
+
+- A suggestion scores at most 0.1 and is never verified, as with phrases. The report quotes the
+  ticket and the example it resembles.
+- Nothing is suggested if no example is close enough, if two causes are almost equally close, or if
+  the ticket has a denial such as "not flooded" that the example lacks.
+- Texts with a known phrase are left to the phrase search and are not sent to the server.
+- If the server fails, only phrases are used, and the server is asked again after a minute.
+- `--ordered` does not use it.
+
+**Add your own solved tickets** under `examples` in the
+[text search file](configs/llm/text-search.yaml). They can be in the words and abbreviations of your
+company. Whether other languages work depends on the model; only English was tried.
+
+**How well it works.** Measured in December 2026 with `nomic-embed-text` on made-up tickets. Those of
+the last two rows were written by a different model (Qwen2.5 3B) from the description of each cause. Unclear
+ones were left out and the fitting causes noted before anything was measured:
+
+| Tickets with a fault | Phrases: right / wrong / missed | With meaning: right / wrong / missed |
+|---|---|---|
+| 62 written for this project | 0 / 0 / 62 | 25 / 0 / 37 |
+| 54 written by the model, used to choose the limits | 3 / 0 / 51 | 11 / 0 / 43 |
+| **98 written by the model, not used before** | **11 / 3 / 84** | **30 / 4 / 64** |
+
+None of the 71 tickets without a clear fault led to a suggestion. **The last row is the fairest test: it
+finds about a third of the causes and is seldom wrong.** The 62 tickets were already known when
+the examples were written. With looser limits (0.65 instead of 0.75), a trial on the second group gave 9 wrong causes and
+only 12 right ones. Real tickets are longer and less tidy, and have not been tried.
+
+To repeat this, run `python scripts/evaluate_text_search.py configs/llm/text-search.yaml`.
 
 ## Measuring Accuracy
 
@@ -1737,9 +1780,20 @@ pip install dist/llm_enabled_rca_for_ran-0.1.0-py3-none-any.whl
 rca-pipeline path/to/evidence.json
 ```
 
-To release a new version, change `version` in [`pyproject.toml`](pyproject.toml) and
-build again. The package is not published on PyPI. Each CI run also builds it and
-attaches the files to the run as `python-package`.
+Each CI run also builds the package and attaches the files to the run as `python-package`.
+
+**Publishing.** Nothing has been published yet, neither on PyPI nor as a Docker image. Only the owner of
+the repository can do it:
+
+1. Change `version` in [`pyproject.toml`](pyproject.toml), and push a matching tag, such as `v0.1.0`. This
+   starts the [release workflow](.github/workflows/release.yml), which tests the Docker image and publishes it
+   to the GitHub container registry.
+2. For PyPI, create an account there once and add a "trusted publisher" for the project
+   `llm-enabled-rca-for-ran`, with this repository, the workflow `pypi.yml` and the environment `pypi`. No
+   password is stored in the repository.
+3. On the Actions page, start the workflow [Publish to PyPI](.github/workflows/pypi.yml) for the tag.
+
+A version on PyPI can never be replaced, only withdrawn.
 
 ## Benefits for Operators
 
@@ -1839,8 +1893,9 @@ design goals; they have not been measured in a live network.
 
 **Text, knowledge and language models**
 
-- Alarm, log and ticket text is only searched for known English phrases and those you add. Other
-  wording is missed, and unusual denials can be misread.
+- Alarm, log and ticket text is searched for known English phrases and those you add. Other wording
+  needs the optional [search by meaning](#searching-text-by-meaning), which still misses about two thirds of
+  such tickets. Unusual denials can be misread.
 - Reports are in English only.
 - The built-in knowledge base is a small sample written for this project. No 3GPP specifications or
   manuals are included. Your own documents must be text files and are searched by keyword only.
@@ -1881,6 +1936,7 @@ design goals; they have not been measured in a live network.
 
 | Issue | Fix |
 |---|---|
+| Tickets in everyday words were not understood at all | Optional [search by meaning](#searching-text-by-meaning), which finds part of them |
 | M1 always fired on narrow carriers | `carrier_rbs` lowers the limit |
 | One record with a wrong clock could block a cell in a live feed | Times over a day ahead are ignored |
 | Cells that stopped sending stayed in memory | Removed after a day |
@@ -1920,7 +1976,7 @@ The [next steps](#work-items) come first. After those:
 
 1. Test the improved congestion check on real cells with user counts
 2. Notice gradual changes, and link sudden ones to standard alarms or changed settings at the same time
-3. Understand free text in tickets, with a more capable language model
+3. Find more causes in free-text tickets, with examples from real ones or a more capable model
 4. Compare interference between sites, for example to confirm ducting
 5. Learn from operator feedback, and test hypotheses with simulators or network tools
 
@@ -1950,7 +2006,8 @@ decision.
 LLM-enabled-RCA-for-RAN/
 ├── .github/workflows/
 │   ├── ci.yml                    # CI: tests and smoke runs
-│   └── release.yml               # Publishes the Docker image for a version tag
+│   ├── release.yml               # Publishes the Docker image for a version tag
+│   └── pypi.yml                  # Publishes the package to PyPI, started by hand
 ├── README.md
 ├── LICENSE
 ├── Dockerfile                    # Command image and full project image
@@ -1961,7 +2018,9 @@ LLM-enabled-RCA-for-RAN/
 ├── configs/
 │   ├── pipeline.yaml             # Pipeline settings with their default values
 │   ├── import/                   # Mappings for CSV and 3GPP XML files
-│   └── llm/default.yaml          # Language model connection; paper's training settings
+│   └── llm/
+│       ├── default.yaml          # Language model connection; paper's training settings
+│       └── text-search.yaml      # Search of ticket text by meaning
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
@@ -1974,6 +2033,7 @@ LLM-enabled-RCA-for-RAN/
 ├── scripts/
 │   ├── run_pipeline.sh           # Run the pipeline from the command line
 │   ├── convert_telelogs.py       # Turn TeleLogs questions into labeled cases
+│   ├── evaluate_text_search.py   # Measure how well free-text tickets are understood
 │   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
 │   └── ran_rca/                  # Python package
@@ -2003,7 +2063,9 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── text_hints.py     # Mentions of causes in alarm and ticket text
 │       │   └── engine.py         # Candidate generation and ranking
 │       ├── llm/                  # Optional language model step
-│       │   ├── client.py         # Talks to an OpenAI-style chat API
+│       │   ├── client.py         # Talks to an OpenAI-style API
+│       │   ├── text_search.py    # Finds causes in tickets by meaning
+│       │   ├── text_examples.py  # Example sentences for each cause
 │       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       ├── training/             # Training examples in the paper's format
@@ -2030,6 +2092,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
+    ├── test_text_search.py       # Search by meaning, with a stand-in model
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
     ├── test_added_checks.py      # Checks R1 to R53
     ├── test_alarms.py            # Standard O-RAN and 3GPP alarms

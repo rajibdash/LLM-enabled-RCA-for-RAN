@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass, fields
 from typing import Any
 from urllib.parse import urlsplit
@@ -80,6 +81,26 @@ def _is_this_computer(url: str) -> bool:
         return False
 
 
+def _ask(settings: LLMSettings, path: str, payload: dict[str, Any]) -> Any:
+    """Send one request and return the decoded reply. Raises ``LLMError`` if
+    there is none."""
+    headers = {"Content-Type": "application/json"}
+    if settings.api_key_env:
+        key = os.environ.get(settings.api_key_env)
+        if not key:
+            raise LLMError(f"environment variable {settings.api_key_env} is not set")
+        headers["Authorization"] = f"Bearer {key}"
+    request = urllib.request.Request(
+        settings.base_url.rstrip("/") + path, data=json.dumps(payload).encode("utf-8"), headers=headers
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=settings.timeout_seconds) as response:
+            return json.load(response)
+    # OSError covers refused connections, timeouts and HTTP error codes.
+    except (OSError, ValueError) as exc:
+        raise LLMError(f"no usable reply from {settings.base_url}: {exc}") from exc
+
+
 class ChatClient:
     """Sends one question to the model and returns its answer as text."""
 
@@ -90,7 +111,7 @@ class ChatClient:
     def complete(self, system: str, user: str) -> str:
         """Return the model's reply. Raises ``LLMError`` if there is none."""
         settings = self.settings
-        payload = {
+        reply = _ask(settings, "/chat/completions", {
             "model": settings.name,
             "messages": [
                 {"role": "system", "content": system},
@@ -99,25 +120,29 @@ class ChatClient:
             "temperature": settings.temperature,
             "max_tokens": settings.max_tokens,
             "top_p": settings.top_p,
-        }
-        headers = {"Content-Type": "application/json"}
-        if settings.api_key_env:
-            key = os.environ.get(settings.api_key_env)
-            if not key:
-                raise LLMError(f"environment variable {settings.api_key_env} is not set")
-            headers["Authorization"] = f"Bearer {key}"
-        request = urllib.request.Request(
-            settings.base_url.rstrip("/") + "/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers=headers,
-        )
+        })
         try:
-            with urllib.request.urlopen(request, timeout=settings.timeout_seconds) as response:
-                reply: Any = json.load(response)
             content = reply["choices"][0]["message"]["content"]
-        # OSError covers refused connections, timeouts and HTTP error codes.
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-            raise LLMError(f"no usable reply from {settings.base_url}: {exc}") from exc
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"no usable reply from {settings.base_url}: {exc!r}") from exc
         if not isinstance(content, str) or not content.strip():
             raise LLMError("the model returned an empty reply")
         return content
+
+
+class EmbeddingClient:
+    """Turns texts into vectors that show how similar their meanings are."""
+
+    def __init__(self, settings: LLMSettings) -> None:
+        """Create a client. No connection is made until ``embed`` is called."""
+        self.settings = settings
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """Return one vector for each text. Raises ``LLMError`` on failure."""
+        settings = self.settings
+        reply = _ask(settings, "/embeddings", {"model": settings.name, "input": list(texts)})
+        try:
+            items = sorted(reply["data"], key=lambda item: item["index"])
+            return [[float(value) for value in item["embedding"]] for item in items]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise LLMError(f"no usable reply from {settings.base_url}: {exc!r}") from exc

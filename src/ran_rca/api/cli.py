@@ -16,6 +16,7 @@ from ran_rca.api.pipeline import run_incidents, run_pipeline
 from ran_rca.common.models import RCAResult
 from ran_rca.ingestion.importer import import_file, load_mapping
 from ran_rca.llm.client import ChatClient, load_llm_settings
+from ran_rca.llm.text_search import load_text_search
 from ran_rca.reasoning.engine import ReasoningEngine
 
 
@@ -63,6 +64,12 @@ def add_engine_options(parser: argparse.ArgumentParser) -> None:
         "--knowledge", metavar="FOLDER", help="Search the .md and .txt files in this folder for each cause."
     )
     parser.add_argument(
+        "--text-config",
+        metavar="FILE",
+        help="Compare texts by meaning with the embedding model described in this YAML file, such as "
+        "configs/llm/text-search.yaml. The texts are sent to its base_url.",
+    )
+    parser.add_argument(
         "--llm-config",
         metavar="FILE",
         help="Also ask the language model described in this YAML file, such as "
@@ -83,11 +90,17 @@ def read_engine_options(
         model = ChatClient(load_llm_settings(args.llm_config)) if args.llm_config else None
     except (OSError, ValueError) as exc:
         parser.error(f"cannot use model file {args.llm_config}: {exc}")
+    try:
+        text_search = load_text_search(args.text_config) if args.text_config else None
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot use text search file {args.text_config}: {exc}")
     config.ordered = config.ordered or args.ordered
     try:
-        return config, config.build_engine(args.knowledge, model)
+        engine = config.build_engine(args.knowledge, model)
     except (OSError, ValueError) as exc:
         parser.error(f"cannot use knowledge folder: {exc}")
+    engine.text_search = text_search
+    return config, engine
 
 
 def _input_lines() -> Iterator[str]:

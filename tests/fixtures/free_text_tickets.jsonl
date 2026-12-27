@@ -33,3 +33,253 @@
 {"part": "test", "causes": ["R17"], "text": "Second carrier is put to sleep at night to cut the electricity bill"}
 {"part": "test", "causes": [], "text": "Speed test today was excellent, 900 megabits"}
 {"part": "test", "causes": ["R42"], "text": "The gateway in the data centre could not keep up with the traffic"}
+{"part": "unseen", "causes": ["M2"], "text": "My connection stutters because the mobile cannot decide which tower to stay on"}
+{"part": "unseen", "causes": ["M4"], "text": "Bad data rates reported by a passenger on the intercity rail line, fine at stations"}
+{"part": "unseen", "causes": ["M1", "R7", "R8", "R28"], "text": "Everyone at the Christmas market is online at once and pages barely load"}
+{"part": "unseen", "causes": ["M3"], "text": "Installer angled the panel sharply down, houses at the end of the road lost service"}
+{"part": "unseen", "causes": ["M6", "R20"], "text": "A fishing boat far out at sea keeps occupying our harbour cell"}
+{"part": "unseen", "causes": ["R4", "R15", "R33"], "text": "Moisture got into the jumper cable at the top of the tower"}
+{"part": "unseen", "causes": ["R6", "R46"], "text": "There is hardly any reception inside the hospital's lower floors"}
+{"part": "unseen", "causes": ["R6", "R46"], "text": "A new office tower went up right in front of our mast and the street behind went dark"}
+{"part": "unseen", "causes": ["R10"], "text": "Timing reference went missing after the roof antenna for satellites was stolen"}
+{"part": "unseen", "causes": ["R12"], "text": "Phones driving out of the village drop because the next cell along was forgotten in the settings"}
+{"part": "unseen", "causes": ["R16"], "text": "No traffic at all on sector 2 since yesterday evening though every light is green"}
+{"part": "unseen", "causes": ["R17"], "text": "At night the operator turns some layers off to use less electricity and speeds fall"}
+{"part": "unseen", "causes": ["R19", "R38", "R39", "R41", "R52"], "text": "Road workers damaged the optical cable leading to the station"}
+{"part": "unseen", "causes": ["R19", "R38", "R41"], "text": "Heavy snowfall makes the dish link to the main station unstable"}
+{"part": "unseen", "causes": ["R33"], "text": "The transmitter module is broken and must be replaced"}
+{"part": "unseen", "causes": ["R34", "R33"], "text": "Fans clogged with dust, equipment shut itself down at noon in the heat wave"}
+{"part": "unseen", "causes": ["R35"], "text": "Thieves took the batteries and there was no mains supply in the morning"}
+{"part": "unseen", "causes": ["R36"], "text": "Problems started after we loaded the new firmware on Tuesday"}
+{"part": "unseen", "causes": ["R43", "R27"], "text": "He bought the small package that only includes 20 Mbit/s"}
+{"part": "unseen", "causes": ["R44"], "text": "Only one video site is slow, all other pages load quickly"}
+{"part": "unseen", "causes": ["R45"], "text": "Her phone gets very hot and then everything becomes sluggish"}
+{"part": "unseen", "causes": ["R42"], "text": "Many regions are slow at the same time because the central servers in the core are overloaded"}
+{"part": "unseen", "causes": ["R21"], "text": "After the rebuild the sector facing east transmits to the west"}
+{"part": "unseen", "causes": ["R49", "R9"], "text": "Someone in the area runs an unlawful signal booster that disturbs our receivers"}
+{"part": "unseen", "causes": ["R18"], "text": "During last week's change someone typed in the wrong bandwidth for the cell"}
+{"part": "unseen", "causes": ["R51"], "text": "The radio was blocked for planned work and nobody released it afterwards"}
+{"part": "unseen", "causes": ["R53"], "text": "The river burst its banks and the cabinet is standing in water"}
+{"part": "unseen", "causes": ["R53"], "text": "Smoke was seen coming from the equipment room"}
+{"part": "unseen", "causes": ["R37"], "text": "Two automatic tuning features keep undoing each other's settings"}
+{"part": "unseen", "causes": ["R32"], "text": "One cell is packed while the one next to it is nearly empty"}
+{"part": "unseen", "causes": ["R25"], "text": "In the square five cells are all equally strong and none of them leads"}
+{"part": "unseen", "causes": ["R24", "M5"], "text": "Two nearby cells were given the same identity number"}
+{"part": "unseen", "causes": [], "text": "Customer wants to change the name on the contract"}
+{"part": "unseen", "causes": [], "text": "Tower was repainted, no impact on service"}
+{"part": "unseen", "causes": [], "text": "Site visit planned for next Thursday"}
+{"part": "unseen", "causes": [], "text": "All tests passed after the upgrade, speeds are normal"}
+{"part": "unseen", "causes": [], "text": "User called to thank us for the quick help"}
+{"part": "unseen", "causes": [], "text": "Please provide coverage maps for the annual report"}
+{"part": "unseen", "causes": [], "text": "Customer lost the SIM card and needs a new one"}
+{"part": "unseen", "causes": [], "text": "Battery check completed, all cells in good condition"}
+{"part": "unseen", "causes": [], "text": "New employee needs access to the ticket system"}
+{"part": "unseen", "causes": [], "text": "Weather was sunny, throughput as expected"}
+{"part": "model-written", "causes": ["M4"], "text": "A bunch of our phones keep dropping connections when I'm driving fast"}
+{"part": "model-written", "causes": ["M1", "R7"], "text": "A technician noticed they couldn't schedule as many radio resources as needed for their site's users to stay connected smoothly"}
+{"part": "model-written", "causes": ["M1", "R7", "R6"], "text": "A customer complained about slower internet speeds and their device showing low signal strength, suggesting there might be too many people trying to connect at once"}
+{"part": "model-written", "causes": ["M4", "M2"], "text": "Field Technician saw frequent drop calls, especially when users are driving or walking fast"}
+{"part": "model-written", "causes": ["R2"], "text": "Field tech found more blocks failing during the day than at night, increasing the need for retransmissions"}
+{"part": "model-written", "causes": ["R3"], "text": "A modem keeps receiving only one stream instead of multiple"}
+{"part": "model-written", "causes": ["R5", "R6"], "text": "Field Technician found a new coverage hole causing frequent radio link failures"}
+{"part": "model-written", "causes": ["R6"], "text": "Found weak signal in my office again today"}
+{"part": "model-written", "causes": ["R7"], "text": "The site gets really slow during the evenings when everyone comes home from work"}
+{"part": "model-written", "causes": ["R8", "R26", "R7"], "text": "Too many users are trying to connect at once, and the control channel isn't big enough"}
+{"part": "model-written", "causes": ["R9"], "text": "It seems like the nearby tower is causing too much noise on my phone calls"}
+{"part": "model-written", "causes": ["R10"], "text": "The mobile network seems to be losing sync frequently"}
+{"part": "model-written", "causes": ["R10"], "text": "It looks like the timing signal isn't quite right"}
+{"part": "model-written", "causes": ["R11"], "text": "A technician: We keep losing connection when switching from one tower to another"}
+{"part": "model-written", "causes": ["R11"], "text": "A customer: Every now and then, my phone gets cut off during the handover between towers"}
+{"part": "model-written", "causes": ["R11", "R12"], "text": "A few of the phones aren't being handed over to the correct nearby cell towers"}
+{"part": "model-written", "causes": ["R12"], "text": "The cell towers aren't showing all the correct neighboring cell towers on the phones"}
+{"part": "model-written", "causes": ["R17"], "text": "A customer found calls dropping randomly, suspecting energy saving turning off lines unexpectedly"}
+{"part": "model-written", "causes": ["R18"], "text": "A technician noticed a setting that doesn't match what the network plan says it should be"}
+{"part": "model-written", "causes": ["R18"], "text": "A customer found their settings mismatch with the network plan"}
+{"part": "model-written", "causes": ["M6", "R20"], "text": "The signal from the antenna is reaching the neighboring site by mistake"}
+{"part": "model-written", "causes": ["R20", "M3"], "text": "We need to adjust the antenna's tilt to avoid disturbing nearby areas"}
+{"part": "model-written", "causes": ["R22"], "text": "The phone signal is barely getting picked up by our network"}
+{"part": "model-written", "causes": ["R24"], "text": "One neighbor's signal was being mistaken for another neighbor's"}
+{"part": "model-written", "causes": ["R24"], "text": "The cell confused signals from two neighboring areas"}
+{"part": "model-written", "causes": ["R25", "M2"], "text": "A technician: One cell is weaker than its neighbors, causing frequent handovers"}
+{"part": "model-written", "causes": ["M2", "R25"], "text": "A customer: Phones keep switching between cells, making the connection unstable"}
+{"part": "model-written", "causes": ["R27", "R43"], "text": "There's a limit reached, and the user gets exactly what we configured"}
+{"part": "model-written", "causes": ["R29"], "text": "A technician: There's a delay in the quality reports, making it hard to choose the best data rate for our connection"}
+{"part": "model-written", "causes": ["R29"], "text": "A customer: The uplink reports are coming in too late, affecting how fast we can send data"}
+{"part": "model-written", "causes": ["R30"], "text": "A few data transfers keep failing even after multiple retransmissions"}
+{"part": "model-written", "causes": ["R31"], "text": "A technician noticed this: The 5G service is not being used as much as 4G, even though the signal is strong"}
+{"part": "model-written", "causes": ["R31"], "text": "A customer noticed: There seems to be more 4G use than 5G, even with a good 5G signal"}
+{"part": "model-written", "causes": ["R32"], "text": "Customer noticed that even though one cell had more room, users kept staying on the busiest one"}
+{"part": "model-written", "causes": ["R32"], "text": "Field technician observed that users kept choosing the overused cell over the nearly empty one"}
+{"part": "model-written", "causes": ["R33"], "text": "A radio unit has stopped working on our mobile site"}
+{"part": "model-written", "causes": ["R34"], "text": "It looks like the fans need cleaning or replacing"}
+{"part": "model-written", "causes": ["R35"], "text": "The power suddenly cut off, and now no internet at all"}
+{"part": "model-written", "causes": ["R36"], "text": "Customer noticed the phone took longer to load his favorite games after the update"}
+{"part": "model-written", "causes": ["R39"], "text": "Data flow seems interrupted between the radios and baseband units"}
+{"part": "model-written", "causes": ["R40"], "text": "Field technician observed that some mobile traffic was being incorrectly marked, affecting its priority and causing delays"}
+{"part": "model-written", "causes": ["R43"], "text": "My phone is slow, and I've used up all my data allowance"}
+{"part": "model-written", "causes": ["R44"], "text": "The internet feels slow even when other apps work fine"}
+{"part": "model-written", "causes": ["R45"], "text": "My phone is moving so slow lately. It feels like it's fighting to get on the internet"}
+{"part": "model-written", "causes": ["R46"], "text": "Field Technician: Found a tall building between the site and the user's location"}
+{"part": "model-written", "causes": ["R47", "R9"], "text": "The neighbor cells are causing interference on the same frequency, making the signal quality worse"}
+{"part": "model-written", "causes": ["R47"], "text": "We're noticing that our neighbors are being too busy, causing our signal to be strong but not very good"}
+{"part": "model-written", "causes": ["R49", "R9"], "text": "The signal from a nearby construction site is interfering with our uplink"}
+{"part": "model-written", "causes": ["R49", "R9"], "text": "We think there might be a rogue transmitter causing uplink issues"}
+{"part": "model-written", "causes": ["R51"], "text": "A technician noticed: The radio unit isn't working, and the operator locked it"}
+{"part": "model-written", "causes": ["R51"], "text": "A customer noticed: My phone can't connect to the internet, and I heard the radio unit was locked"}
+{"part": "model-written", "causes": ["R19", "R52"], "text": "The connection seems to be lost, maybe from the fiber or something in between"}
+{"part": "model-written", "causes": ["R53"], "text": "Customer noticed water damaging the equipment"}
+{"part": "model-written", "causes": ["R53"], "text": "Field tech saw smoke coming from the server room"}
+{"part": "model-written", "causes": [], "text": "Your service is now fully activated"}
+{"part": "model-written", "causes": [], "text": "Enjoy 15% off your next bill with our loyalty offer"}
+{"part": "model-written", "causes": [], "text": "We appreciate your patience during this transition"}
+{"part": "model-written", "causes": [], "text": "Your account is securely encrypted for your peace of mind"}
+{"part": "model-written", "causes": [], "text": "Your contract terms have been updated to offer more flexibility"}
+{"part": "model-written", "causes": [], "text": "Happy to assist you, here’s to smoother communication lines"}
+{"part": "model-written", "causes": [], "text": "Your recent bill is accurate and reflects your usage"}
+{"part": "model-written", "causes": [], "text": "You’ve been a loyal customer for over a year, congratulations!"}
+{"part": "model-written", "causes": [], "text": "Our system is always improving to better serve you"}
+{"part": "model-written", "causes": [], "text": "Your subscription has been upgraded to a higher tier"}
+{"part": "model-written", "causes": [], "text": "Your feedback is valued, and we’re always here to help"}
+{"part": "model-written", "causes": [], "text": "Check completed for cell tower A - Everything is normal"}
+{"part": "model-written", "causes": [], "text": "Verification for base station B - No issues detected"}
+{"part": "model-written", "causes": [], "text": "Network scan for cell tower C - All parameters are within normal ranges"}
+{"part": "model-written", "causes": [], "text": "Inspection of antenna D - No malfunctions observed"}
+{"part": "model-written", "causes": [], "text": "Maintenance check on cell tower E - Everything is as expected"}
+{"part": "model-written", "causes": [], "text": "Check of cell tower F - All components are functioning correctly"}
+{"part": "model-written", "causes": [], "text": "Network scan for cell tower G - Network performance is normal"}
+{"part": "model-written", "causes": [], "text": "Inspection of cell tower H - No issues found"}
+{"part": "model-written", "causes": [], "text": "Check of cell tower I - Everything is normal"}
+{"part": "vague", "causes": [], "text": "There's a signal issue affecting our connection stability"}
+{"part": "vague", "causes": [], "text": "Customer noticed that data transfer speeds dropped significantly on his phone"}
+{"part": "vague", "causes": [], "text": "The signal keeps dropping during the day"}
+{"part": "vague", "causes": [], "text": "Customer noticed: Mobile service is barely working on our network"}
+{"part": "vague", "causes": [], "text": "Field Technician: Noticed that the internet speed on my phone is really slow when I'm near this site"}
+{"part": "vague", "causes": [], "text": "Customer: My app won't connect to the internet, and it's been like this for a few days"}
+{"part": "vague", "causes": [], "text": "We keep getting \"Call drops\" when making calls"}
+{"part": "vague", "causes": [], "text": "The site is noticing slower data transfers and disruptions when using apps"}
+{"part": "denied", "causes": [], "text": "The fan is running fine and the unit is not hot"}
+{"part": "denied", "causes": [], "text": "No water was found in the antenna connector"}
+{"part": "denied", "causes": [], "text": "The fibre was not cut"}
+{"part": "denied", "causes": [], "text": "The batteries are fully charged and mains is present"}
+{"part": "denied", "causes": [], "text": "The phone does not jump between cells any more"}
+{"part": "denied", "causes": [], "text": "Nobody changed any settings"}
+{"part": "denied", "causes": [], "text": "The site is not flooded"}
+{"part": "denied", "causes": [], "text": "Reception in the basement is good"}
+{"part": "final", "causes": ["M4", "M2"], "text": "The UE mobility speed exceeded the threshold, causing frequent handovers and leading to throughput interruptions during re-establishment"}
+{"part": "final", "causes": ["M4", "M2"], "text": "The handover count within the trajectory window was significantly higher than usual, indicating potential issues with speed and throughput stability"}
+{"part": "final", "causes": ["M1", "R7"], "text": "Insufficient resource blocks observed during routine network monitoring"}
+{"part": "final", "causes": ["M1"], "text": "Observed average scheduled RBs consistently below the nominal sufficiency threshold, indicative of resource scheduling constraints"}
+{"part": "final", "causes": ["M2"], "text": "The device exhibited multiple handovers within a 5-second window while moving at 20 km/h"}
+{"part": "final", "causes": ["M2"], "text": "A user reported experiencing frequent interruptions in their internet connection, which they attributed to constant handovers"}
+{"part": "final", "causes": ["M6"], "text": "The cell is broadcasting to an area that exceeds its planned coverage by more than 1 km"}
+{"part": "final", "causes": ["M3"], "text": "The antenna has an excessive downtilt angle, causing reduced SS-RSRP/SINR at the cell edge"}
+{"part": "final", "causes": ["M5"], "text": "The site survey showed that the serving cell and a neighbor cell share the same PCI-mod-N group"}
+{"part": "final", "causes": ["M7"], "text": "The site’s monitoring system shows a neighboring cell with consistently higher throughput values than the serving cell"}
+{"part": "final", "causes": ["M7"], "text": "Upon site inspection, a neighboring cell appears to be providing better signal quality, leading to user attachment issues"}
+{"part": "final", "causes": ["R1"], "text": "Low SINR values observed across multiple sectors, especially during peak usage hours"}
+{"part": "final", "causes": ["R9", "R1"], "text": "Interference levels detected above normal thresholds, particularly around the central office"}
+{"part": "final", "causes": ["R15"], "text": "Found a single weak signal from a faulty antenna branch"}
+{"part": "final", "causes": ["R4", "R33"], "text": "Connector shows visible damage and water ingress"}
+{"part": "final", "causes": ["R4", "R33"], "text": "Feeder exhibits signs of wear and tear, possibly exposing internal components"}
+{"part": "final", "causes": ["R5", "R6"], "text": "Cell signal is weak in the area, causing frequent disconnections"}
+{"part": "final", "causes": ["R12", "M2"], "text": "Neighbor cell configuration is missing, leading to continuous handovers"}
+{"part": "final", "causes": ["R6"], "text": "Weak signal consistently detected at user's location"}
+{"part": "final", "causes": ["R34"], "text": "The cell equipment is overheating and the signal strength has dropped significantly"}
+{"part": "final", "causes": ["R7"], "text": "Users are experiencing severe lag and dropped calls, particularly during peak hours"}
+{"part": "final", "causes": ["R8"], "text": "Users are experiencing scheduling issues due to the control channel being full"}
+{"part": "final", "causes": ["R8"], "text": "Users are unable to be scheduled, indicating a control channel shortage"}
+{"part": "final", "causes": ["R9", "R49"], "text": "Cell site seen high uplink interference, particularly during afternoon hours when a strong local transmitter operates"}
+{"part": "final", "causes": ["R9"], "text": "Cell seen high uplink interference, strongest at night when multiple weaker neighboring cells are operating"}
+{"part": "final", "causes": ["R10"], "text": "The GPS antenna was found to be obstructed by construction debris, likely causing the clock sync issues"}
+{"part": "final", "causes": ["R10"], "text": "The timing source showed deviations exceeding the acceptable range, indicating potential issues with the synchronization protocol"}
+{"part": "final", "causes": ["R11"], "text": "The site shows failed handovers, specifically the handover to cell X is consistently too late, preventing a seamless connection to the next cell"}
+{"part": "final", "causes": ["R11", "R25"], "text": "The coverage overlap between cells Y and Z appears to be too wide, causing handovers to incorrectly target cell Z instead of the intended cell W"}
+{"part": "final", "causes": ["R12"], "text": "Cell A is not listed as a neighbor for Cell B, causing handover issues"}
+{"part": "final", "causes": ["R12"], "text": "Phone X reports Cell C as its neighbor, which is not included in the current neighbor list, leading to handover failures"}
+{"part": "final", "causes": ["R13"], "text": "Channel quality reports indicate a consistently low modulation setting despite normal signal strength readings"}
+{"part": "final", "causes": ["R28", "R14"], "text": "Licensing issues are preventing the implementation of planned carrier aggregation or dual connectivity settings"}
+{"part": "final", "causes": ["R15"], "text": "Received branch is not receiving signal at all"}
+{"part": "final", "causes": ["R16"], "text": "Cell access issue observed, no active connections detected"}
+{"part": "final", "causes": ["R17", "R14"], "text": "The system indicated that carrier A was unexpectedly turned off just as traffic spiked"}
+{"part": "final", "causes": ["R17"], "text": "Antenna B was switched off early, leading to a significant drop in signal strength during peak hours"}
+{"part": "final", "causes": ["R18"], "text": "The setting is inconsistent with the network plan"}
+{"part": "final", "causes": ["R19"], "text": "Link capacity has been consistently at 80% for the past hour, leading to noticeable delays in data transmission"}
+{"part": "final", "causes": ["R19", "R41"], "text": "Quality issues have been observed with the microwave link, showing packet loss rates exceeding 5%"}
+{"part": "final", "causes": ["R20"], "text": "The antenna appears to be pointed directly at the horizon, causing signal dispersion towards distant users"}
+{"part": "final", "causes": ["R21"], "text": "The antenna configuration shows swapped sectors, with the signal path reversed"}
+{"part": "final", "causes": ["R21"], "text": "The feeder connections appear misaligned, potentially indicating a swapped feed direction"}
+{"part": "final", "causes": ["R22", "R6"], "text": "The phone has a low signal strength, barely registering on the network"}
+{"part": "final", "causes": ["R23"], "text": "Signal strength in the area is fluctuating, leading to frequent beam failures"}
+{"part": "final", "causes": ["R24", "M5"], "text": "The site showed frequent handovers to the wrong cell, likely due to neighbors sharing the same PCI"}
+{"part": "final", "causes": ["R25"], "text": "The site plan shows multiple cells with very similar signal strength readings"}
+{"part": "final", "causes": ["R25"], "text": "During the test, multiple cells have been found to be in a very close range of signal strength, indicating potential interference"}
+{"part": "final", "causes": ["R26"], "text": "Too many concurrent Uplink transmissions causing channel contention"}
+{"part": "final", "causes": ["R26"], "text": "PUCCH and PRACH configurations are insufficient for current load"}
+{"part": "final", "causes": ["R27"], "text": "The scheduler seems to be hitting the QoS limit more frequently than expected"}
+{"part": "final", "causes": ["R27"], "text": "Background traffic has exceeded configured slice limits"}
+{"part": "final", "causes": ["R28"], "text": "Traffic exceeds site's baseband processing capacity"}
+{"part": "final", "causes": ["R28"], "text": "Licenses are insufficient for current traffic demands"}
+{"part": "final", "causes": ["R29"], "text": "The cell received data rate reports with a reporting period of 10 seconds, significantly longer than the expected 1 second"}
+{"part": "final", "causes": ["R30", "R2", "R19"], "text": "Uplink packet loss rate is abnormally high"}
+{"part": "final", "causes": ["R31"], "text": "The split settings show a threshold for 5G that is too high, leading to underutilization of 5G by the system"}
+{"part": "final", "causes": ["R32"], "text": "The neighbor cell has significantly more free capacity than the busy cell"}
+{"part": "final", "causes": ["R32"], "text": "Observations show that the load balancing settings favor the busy cell over the neighbor cell"}
+{"part": "final", "causes": ["R33"], "text": "The radio unit reported a fault"}
+{"part": "final", "causes": ["R33"], "text": "The amplifier reported a fault"}
+{"part": "final", "causes": ["R34"], "text": "Fans are spinning irregularly and not effectively pushing air through the equipment"}
+{"part": "final", "causes": ["R34"], "text": "Filters are clogged with dust and debris, reducing airflow"}
+{"part": "final", "causes": ["R35"], "text": "Voltage levels fluctuating below acceptable range detected"}
+{"part": "final", "causes": ["R35"], "text": "Rectifier output stability compromised, showing sudden drops in voltage"}
+{"part": "final", "causes": ["R36"], "text": "Software performance declined significantly after the upgrade"}
+{"part": "final", "causes": ["R37"], "text": "The settings changes are inconsistent, reverting to previous configurations frequently"}
+{"part": "final", "causes": ["R37"], "text": "The settings history shows repeated reversals between two conflicting options"}
+{"part": "final", "causes": ["R38", "R19"], "text": "Queues on the backhaul link are consistently full, leading to high jitter and delay"}
+{"part": "final", "causes": ["R38", "R44"], "text": "Jitter is observed on the TCP connections, indicating potential issues with link congestion"}
+{"part": "final", "causes": ["R39", "R52"], "text": "Data loss on the optical link between radio and baseband units detected. Connector loose or fiber damage observed"}
+{"part": "final", "causes": ["R39", "R19"], "text": "Too little capacity for current traffic load found. Link appears in good condition, considering optics and connectors"}
+{"part": "final", "causes": ["R40"], "text": "Packets experiencing fragmentation or loss due to incorrect MTU settings"}
+{"part": "final", "causes": ["R40"], "text": "Incorrect QoS marking leading to priority mishandling for some packets"}
+{"part": "final", "causes": ["R41"], "text": "The receive level is consistently lower than normal, indicating fading issues"}
+{"part": "final", "causes": ["R21", "R41", "R18"], "text": "Antenna alignment appears misaligned, causing reduced signal strength"}
+{"part": "final", "causes": ["R42"], "text": "The user plane function is experiencing high latency, particularly affecting cells in the southern region"}
+{"part": "final", "causes": ["R42", "R38"], "text": "Latency issues are widespread, impacting most cells across the network"}
+{"part": "final", "causes": ["R43"], "text": "Data usage has reached the limit, leading to a speed decrease"}
+{"part": "final", "causes": ["R44"], "text": "The server returned HTTP 504 Gateway Timeout after a 15-second connection attempt"}
+{"part": "final", "causes": ["R45"], "text": "The device's CPU temperature is at 95 degrees Celsius"}
+{"part": "final", "causes": ["R45"], "text": "The device is set to maximum network speed but still appears throttled"}
+{"part": "final", "causes": ["R46"], "text": "Found a dense cluster of trees blocking the signal path"}
+{"part": "final", "causes": ["R46"], "text": "Detected an obstruction by a nearby building"}
+{"part": "final", "causes": ["R47"], "text": "The signal from cell A is strong but the quality is poor, and neighboring cells on the same frequency are busy"}
+{"part": "final", "causes": ["R47", "R25", "R9"], "text": "The overlap in resource usage between cell A and its neighbors is causing interference"}
+{"part": "final", "causes": ["R48"], "text": "The site presents uplink interference that correlates with the cell's own load, indicating potential intermodulation issues"}
+{"part": "final", "causes": ["R48"], "text": "It was observed that some connectors are loose or improperly connected, and some metal parts are rusted, which could be mixing cell signals into the uplink"}
+{"part": "final", "causes": ["R49"], "text": "An external device was detected emitting interference at 950 MHz, near the mobile site's uplink frequency"}
+{"part": "final", "causes": ["R49"], "text": "An illegal transmitter was identified at 960 MHz, interfering with the mobile network's uplink signal"}
+{"part": "final", "causes": ["R50", "R10"], "text": "The site reported poor uplink synchronization and data corruption in the first few symbols"}
+{"part": "final", "causes": ["R50"], "text": "Atmospheric ducting interference was observed affecting multiple TDD sites simultaneously"}
+{"part": "final", "causes": ["R51"], "text": "The radio unit is not transmitting due to operator lockout"}
+{"part": "final", "causes": ["R51"], "text": "The unit was found locked out by the operator and not transmitting data"}
+{"part": "final", "causes": ["R52", "R39"], "text": "The fiber between devices A and B shows signs of dust accumulation, leading to intermittent signal loss"}
+{"part": "final", "causes": ["R52", "R39"], "text": "Connector at device B's end is loose, causing frequent framing errors"}
+{"part": "final", "causes": ["R53"], "text": "The site was engulfed in thick smoke, indicating an active fire"}
+{"part": "final", "causes": ["R53"], "text": "Water was found leaking from an unknown source, likely a pipe burst"}
+{"part": "final", "causes": [], "text": "Your bill is up to date"}
+{"part": "final", "causes": [], "text": "Your contract renewal will be processed soon"}
+{"part": "final", "causes": [], "text": "Congratulations on your successful test"}
+{"part": "final", "causes": [], "text": "We appreciate your continued support"}
+{"part": "final", "causes": [], "text": "Your service is running smoothly today"}
+{"part": "final", "causes": [], "text": "Your internet speed test results were excellent"}
+{"part": "final", "causes": [], "text": "Your new plan will go into effect next month"}
+{"part": "final", "causes": [], "text": "Your bill includes all the services you need"}
+{"part": "final", "causes": [], "text": "You've completed another round of routine maintenance"}
+{"part": "final", "causes": [], "text": "Your call center support was very helpful"}
+{"part": "final", "causes": [], "text": "Your mobile package includes free minutes"}
+{"part": "final", "causes": [], "text": "Your data usage is well within your limits"}
+{"part": "final", "causes": [], "text": "Checked all network nodes and systems, everything is operating normally"}
+{"part": "final", "causes": [], "text": "Network diagnostics completed, no anomalies detected"}
+{"part": "final", "causes": [], "text": "Router and modem settings are correctly configured and stable"}
+{"part": "final", "causes": [], "text": "Database backups are up-to-date and functioning smoothly"}
+{"part": "final", "causes": [], "text": "All scheduled software updates have been applied without issues"}
+{"part": "final", "causes": [], "text": "Network bandwidth tests are within expected parameters"}
+{"part": "final", "causes": [], "text": "Antivirus software is running without any threats found"}
+{"part": "final", "causes": [], "text": "Power supply units are stable and providing consistent power"}

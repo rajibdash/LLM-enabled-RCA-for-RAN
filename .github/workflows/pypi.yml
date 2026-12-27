@@ -1,0 +1,56 @@
+# Publishes the Python package to PyPI. Runs only when started by hand on the
+# Actions page, for a version tag. PyPI must first be told to trust this
+# workflow, see "Building the Package" in the README. No password is stored.
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check that the tag matches the package version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+
+      - name: Build, check and test
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python -m pip install "$(ls dist/*.whl)[dev]"
+          python -m pytest
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-package
+          path: dist/
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    # The only job that may identify itself to PyPI. It runs no project code.
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: python-package
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -19,7 +19,7 @@ from ran_rca.reasoning.alarms import find_alarms
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE, TRANSPORT_FAULTS, same_fault
 from ran_rca.reasoning.checks import DiagnosticThresholds, run_diagnostic_checks
 from ran_rca.reasoning.decision_path import follow_decision_path
-from ran_rca.reasoning.text_hints import compile_phrases, find_text_hints
+from ran_rca.reasoning.text_hints import MeaningSearch, compile_phrases, find_text_hints
 from ran_rca.retrieval.documents import default_documents
 from ran_rca.retrieval.retriever import KnowledgeBase
 
@@ -53,6 +53,8 @@ class ReasoningEngine:
                 ``{"M2": ["keeps changing cell"]}``.
         """
         self._phrases = compile_phrases(phrases or {})
+        #: Optional search for the meaning of texts. Set it after creation.
+        self.text_search: MeaningSearch | None = None
         self.ordered = ordered
         self.knowledge_base = knowledge_base or KnowledgeBase(default_documents())
         self.thresholds = thresholds or DiagnosticThresholds()
@@ -75,7 +77,7 @@ class ReasoningEngine:
             # M8 only hints at transport. A measured transport fault says more.
             checks["transport_check"] = False
         # The paper's path uses measurements only, so text cannot add causes to it.
-        hints = find_text_hints(group, self._phrases)
+        hints = find_text_hints(group, self._phrases, None if self.ordered else self.text_search)
         alarms = find_alarms(group)
         hypotheses: list[RootCauseHypothesis] = []
 

@@ -127,6 +127,10 @@ causes but does not change their scores, and a cause without a positive check is
 verified. If the model fails, the rule-based result is used. `ChatClient` sends the
 question to an OpenAI-style chat API using only the standard library.
 
+`TextSearch` in `text_search.py` is a separate option. It compares ticket sentences with the
+examples in `text_examples.py`, using an embedding model, and passes a suggestion to
+`find_text_hints`. The engine treats it like a phrase: it is never verified.
+
 ### `src/ran_rca/validation`
 
 `verify_hypothesis` / `verify_hypotheses` implement evidence-grounded

@@ -511,7 +511,9 @@ LLM-enabled-RCA-for-RAN/
 ├── configs/
 │   ├── pipeline.yaml             # Pipeline settings with their default values
 │   ├── import/                   # Mappings for CSV and 3GPP XML files
-│   └── llm/default.yaml          # Language model connection; paper's training settings
+│   └── llm/
+│       ├── default.yaml          # Language model connection; paper's training settings
+│       └── text-search.yaml      # Search of ticket text by meaning
 ├── docs/
 │   ├── architecture.md           # Module-level architecture
 │   ├── rca-workflow.md           # End-to-end runtime workflow
@@ -524,6 +526,7 @@ LLM-enabled-RCA-for-RAN/
 ├── scripts/
 │   ├── run_pipeline.sh           # Run the pipeline from the command line
 │   ├── convert_telelogs.py       # Turn TeleLogs questions into labeled cases
+│   ├── evaluate_text_search.py   # Measure how well free-text tickets are understood
 │   └── evaluate_telecomts.py     # Run the checks on real testbed measurements
 ├── src/
 │   └── ran_rca/                  # Python package
@@ -553,7 +556,9 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── text_hints.py     # Mentions of causes in alarm and ticket text
 │       │   └── engine.py         # Candidate generation and ranking
 │       ├── llm/                  # Optional language model step
-│       │   ├── client.py         # Talks to an OpenAI-style chat API
+│       │   ├── client.py         # Talks to an OpenAI-style API
+│       │   ├── text_search.py    # Finds causes in tickets by meaning
+│       │   ├── text_examples.py  # Example sentences for each cause
 │       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       ├── training/             # Training examples in the paper's format
@@ -580,6 +585,7 @@ LLM-enabled-RCA-for-RAN/
     ├── test_incidents_and_config.py  # Separate incidents, settings, JSON and errors
     ├── test_messy_input.py       # Mixed timestamps and badly formatted values
     ├── test_llm.py               # Language model step, with stand-in models
+    ├── test_text_search.py       # Search by meaning, with a stand-in model
     ├── test_knowledge_and_text.py  # Document search, text, tilt, related incidents
     ├── test_added_checks.py      # Checks R1 to R53
     ├── test_alarms.py            # Standard O-RAN and 3GPP alarms

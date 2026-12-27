@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from typing import Protocol
 
 from ran_rca.common.models import EvidenceGroup
 from ran_rca.reasoning.causes import CHECK_TO_CAUSE
@@ -102,22 +103,37 @@ def _is_denied(text: str, match: re.Match[str]) -> bool:
     )
 
 
+class MeaningSearch(Protocol):
+    """Suggests a cause from the meaning of a text, such as ``TextSearch``."""
+
+    def find(self, text: str) -> tuple[str, str] | None:
+        """Return the name of a check and a note, or ``None``."""
+        ...
+
+
 def find_text_hints(
-    group: EvidenceGroup, extra: Mapping[str, re.Pattern[str]] | None = None
+    group: EvidenceGroup,
+    extra: Mapping[str, re.Pattern[str]] | None = None,
+    search: MeaningSearch | None = None,
 ) -> dict[str, str]:
     """Return, for each check whose cause is mentioned, a note quoting the
     first mention that is not denied. ``extra`` comes from
-    ``compile_phrases``."""
+    ``compile_phrases``. ``search`` is only asked about texts without any known
+    phrase, because it does not notice that a phrase is denied."""
     hints: dict[str, str] = {}
     patterns = [*_PATTERNS.items(), *(extra or {}).items()]
     for evidence in group.evidences:
         text = " ".join(str(evidence.description or "").replace("\u2019", "'").split())
+        kind = evidence.evidence_type.value
+        if search and text and not any(pattern.search(text) for _, pattern in patterns):
+            if found := search.find(text):
+                hints.setdefault(found[0], f'{kind.capitalize()} text "{text[:120]}" is {found[1]}')
+            continue
         for name, pattern in patterns:
             if name in hints:
                 continue
             for match in pattern.finditer(text):
                 if not _is_denied(text, match):
-                    kind = evidence.evidence_type.value
                     hints[name] = f'Mentioned in {kind} text: "{match.group()}"'
                     break
     return hints
