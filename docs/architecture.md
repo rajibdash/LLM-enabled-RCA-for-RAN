@@ -122,10 +122,13 @@ cannot be right.
 ### `src/ran_rca/llm`
 
 Optional. `LLMReasoningEngine` extends the `ReasoningEngine`: the rules create the
-candidates, then a model picks one cause. The choice breaks ties between equally scored
-causes but does not change their scores, and a cause without a positive check is never
+candidates, then a model is asked what stands out in the evidence (`build_findings_prompt`) and
+which of the remaining causes fits best (`build_decision_prompt`). `reason_check.py` compares its
+findings and its reason with the data. A choice with a reason that fits breaks ties between equally
+scored causes but does not change their scores, and a cause without a positive check is never
 verified. If the model fails, the rule-based result is used. `ChatClient` sends the
-question to an OpenAI-style chat API using only the standard library.
+questions to an OpenAI-style chat API using only the standard library. It asks for JSON replies, and
+repeats the request without that option if the server refuses it.
 
 `TextSearch` in `text_search.py` is a separate option. It compares ticket sentences with the
 examples in `text_examples.py`, using an embedding model, and passes a suggestion to

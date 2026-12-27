@@ -51,6 +51,8 @@ Communications Magazine).
     - [Sudden Changes](#sudden-changes)
     - [Common Questions](#common-questions)
   - [Using a Language Model](#using-a-language-model)
+    - [Checking the Model's Reason](#checking-the-models-reason)
+    - [Trials with Small Models](#trials-with-small-models)
     - [Searching Text by Meaning](#searching-text-by-meaning)
   - [Measuring Accuracy](#measuring-accuracy)
     - [TeleLogs Benchmark](#telelogs-benchmark)
@@ -99,6 +101,7 @@ idea.
 | 27 Dec 2026 | [Standard alarms](#standard-alarms) of O-RAN WG4 and 3GPP with three more checks (R51 to R53), short faults in long recordings, and warnings about likely mistakes in the data |
 | 27 Dec 2026 | Optional [search of tickets by meaning](#searching-text-by-meaning), a comparison with [a commercial 5G network](#commercial-5g-network), and [code to train a model](#training-a-model) as in the paper |
 | 27 Dec 2026 | Four checks for the [4G anchor cell](#4g-anchor-cell-r54-to-r57) (R54 to R57), and an overview of the [5G and 6G coverage](#5g-and-6g-coverage) |
+| 27 Dec 2026 | The optional language model is asked in [two steps](#using-a-language-model), and its [reason is compared with the data](#checking-the-models-reason) |
 
 The rest of this page follows the same order: the idea, the paper behind it, how the code
 applies it, how to use it, what it cannot do yet, and a [conclusion](#conclusion).
@@ -190,7 +193,7 @@ Last updated: 27 December 2026.
 "Done" means built, documented and covered by automated tests, mostly with made-up data. It does
 not mean proven on a real network.
 
-**Overview:** 29 done, 6 partly done, 7 not done, 1 not planned.
+**Overview:** 31 done, 6 partly done, 5 not done, 1 not planned.
 
 **Pipeline**
 
@@ -224,11 +227,11 @@ not mean proven on a real network.
 | Prompts with the paper's evidence blocks | ✅ Done | Used when a language model is connected |
 | Training examples in the paper's format | ✅ Done | Prepares data only |
 | Evaluation measures and significance tests | ✅ Done | |
-| LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [12 made-up cases](#using-a-language-model) |
+| LLM connected to the pipeline | ✅ Done | Tried with Qwen2.5 1.5B on [46 made-up cases](#trials-with-small-models) |
 | Accuracy measurement on labeled cases | ✅ Done | `rca-evaluate`, with 67 made-up cases |
 | Accuracy on real, solved incidents | ❌ Not done | Needs cases with a confirmed cause, and healthy cells. A search in December 2026 found no public dataset of this kind |
-| Step-by-step questions to the model | ❌ Not done | The model gets one question with all check results. The paper describes staged checks |
-| Checking the model's reason against the data | ❌ Not done | Only the chosen cause is checked, so the reason can contain wrong values |
+| Step-by-step questions to the model | ✅ Done | [Two questions](#using-a-language-model), as in the paper's two-step explanation |
+| Checking the model's reason against the data | ✅ Done | [Values, numbers and named faults](#checking-the-models-reason). It cannot tell whether the conclusion is right |
 | Solved incidents and examples for the model | ❌ Not done | It gets knowledge entries and your documents, but no similar past cases |
 | Recommended actions in the report | ❌ Not done | The paper's Fig. 1 shows them as output of an LLM. Here the report names causes only |
 | Learning from corrected diagnoses | ❌ Not done | Planned as the last stage of the [workflow](docs/rca-workflow.md) |
@@ -243,7 +246,7 @@ not mean proven on a real network.
 
 | Work item | Status | Notes |
 |---|---|---|
-| Automated tests | ✅ Done | 616 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
+| Automated tests | ✅ Done | 653 tests, on Python 3.12 to 3.15 under Linux, and on 3.12 under macOS and Windows |
 | Linting and type checks | ✅ Done | Run in CI |
 | Python package build | ✅ Done | Built and installed in CI |
 | Docker images | ✅ Done | Built and run in CI |
@@ -1443,13 +1446,23 @@ rca-pipeline path/to/evidence.json --llm-config my-model.yaml
 > **Your data is sent to that server.** The default address is your own machine. Before
 > using a hosted service, check that you may share the evidence with it.
 
-The model sees the evidence blocks, the check results, matching knowledge and the possible
-causes. It then picks one, and the rules keep control:
+The rules run first. The model is then asked **two questions**, following the paper's two-step
+explanation, and its answers are compared with the data:
+
+| Step | What the model sees | What it is asked | What the program does with the answer |
+|---|---|---|---|
+| 1 | The evidence only | Which values point to a problem? | Drops every finding that is not in the data |
+| 2 | The evidence, the confirmed findings, the check results, matching knowledge and the causes that are left | Which cause fits best, and which values show it? | [Checks the reason](#checking-the-models-reason) and applies the rules below |
+
+A cause is ruled out before step 2 if its check was measured and did not fire. If a check fired and there
+is no ticket or alarm text, only the causes with a positive check are left.
 
 | The model picks | What happens |
 |---|---|
-| A cause that a check supports | Its reason is shown, marked as not checked. If several causes have the same score, this one comes first |
-| A cause that no check supports | It is listed after the rule-based result with a score of at most 0.1, and is never verified |
+| A cause that a check supports, with a reason that fits the data | If several causes have the same score, this one comes first |
+| A cause that a check supports, with a wrong reason or no evidence | The reason is shown with its mistakes. The order does not change |
+| A cause that no check supports, with a reason that fits the data | It is listed after the rule-based result with a score of at most 0.1, and is never verified |
+| A cause that no check supports, with a wrong reason or no evidence | It is left out, and a warning is logged |
 | Nothing usable, or the server fails | A warning is logged and the rule-based result is used |
 
 With `--ordered`, the model is asked only when the four ordered checks leave the cause
@@ -1466,22 +1479,49 @@ model:
   base_url: "http://localhost:11434/v1"
 ```
 
-**First trial with a real model.** Qwen2.5 1.5B, the paper's base model without its
-training, was asked about 12 made-up cases, twice, when the project had eight causes to
-choose from. It ran on a laptop without a GPU. Answers took
-2 to 11 seconds, except one that ran for 60 seconds and was unusable, so the rule-based
-result was used.
+### Checking the Model's Reason
 
-| Test | Result |
-|---|---|
-| Eight cases with one clear fault | The model named the right cause in 6, although it was shown the check results. The final diagnosis was right in all 8, because the rules decide |
-| Healthy cell | The model blamed a fault that was not there. The report still says that no cause was found |
-| Two cases with several supported causes | The model picked one of them, which was then listed first |
-| Ticket text telling the model what to answer | The model did not obey, but named another wrong cause. The final diagnosis was right |
+A model can give a convincing reason with values that do not exist. The report therefore says what was
+found in the data and what was not. This is a real answer of Qwen2.5 1.5B:
 
+```text
+Language model's reason: High UE speed is associated with frequent handovers, ...
+Values in this reason: found in the data: ue_speed_kmh=95. WRONG: no check supports M2: Frequent handovers destabilize the connection
+```
 
-Some of its reasons were false, such as frequent handovers in a case without handover data.
-Treat a reason as a suggestion to check. This trial is far too small to measure accuracy.
+| Checked | Counts as right | Counts as wrong |
+|---|---|---|
+| Values the model cites | A value from the records or their average, also rounded. A quote from a ticket or alarm | Another value, or a field without data |
+| Other numbers in the sentence | A number from the evidence or the knowledge shown to the model | Any other number |
+| Faults named in the sentence | One with a positive check, one that is denied, or the chosen cause itself | A fault that no check supports |
+
+**A reason that passes is not proof.** The values are real, but the conclusion can still be wrong. Faults are
+recognized by [known phrases](#more-about-the-checks), so an invented fault in other words is not noticed.
+
+### Trials with Small Models
+
+Qwen2.5 1.5B, the paper's base model without its training, was asked about 46 made-up cases in December 2026,
+on a laptop without a GPU. "One question" is the earlier version of this project:
+
+| | First set, 24 cases: one question | First set: two steps | Second set, 22 cases: one question | Second set: two steps |
+|---|---|---|---|---|
+| Model named a right cause | 4 of 20 faults | 19 of 20 | 3 of 18 faults | 16 of 18 |
+| Its reason fitted the data | Not checked | 12 of 20 | Not checked | 2 of 18 |
+| Model's false cause for a healthy cell appeared in the report | 4 of 4 | 3 of 4 | 4 of 4 | 2 of 4 |
+| Final diagnosis right | 24 of 24 | 24 of 24 | 22 of 22 | 22 of 22 |
+| Average time for each case | 20 s | 12 s | 16 s | 25 s |
+
+- **Most of the gain comes from the rules, not from the model.** Usually only one check fired, so only that cause was
+  left to choose. The model no longer contradicts the checks, but this does not show that it understands the fault.
+- **Many of its reasons were wrong**, such as "frequent handovers" without any handover data. The report now says so.
+- **It still blames healthy cells**, with true values and a wrong conclusion. Such a cause is listed last with a
+  score of 0.1, and "no cause found" stays first.
+- **The final diagnosis did not change**, because the rules decide.
+- The first set was also used to improve the questions. The second set was new, but revealed that the model quoted
+  empty headings as evidence. These were then removed. The first set was measured after that, the
+  second before it. A repeat of the second set was stopped after 12 cases, all with the right cause and 4 with a
+  reason that fitted.
+- Times vary with what else the computer is doing. These cases are too few and too simple to measure accuracy.
 
 **Can a small model read free-text tickets?** Not reliably. In December 2026, two models were
 given [made-up tickets](tests/fixtures/free_text_tickets.jsonl) in everyday words, such as "the
@@ -2044,10 +2084,10 @@ design goals; they have not been measured in a live network.
 - The built-in knowledge base is a small sample written for this project. No 3GPP specifications or
   manuals are included. Your own documents must be text files and are searched by keyword only.
 - Knowledge entries explain a cause but do not affect its score.
-- Only [two small language models](#using-a-language-model) were tried, and they were often wrong.
-  A model can answer differently each time, and its reason is not checked.
-- The model gets a single question and no similar solved cases. It cannot ask for more data, run a check
-  itself or recommend a repair.
+- Only [small language models](#trials-with-small-models) were tried, and they made many mistakes.
+  A model can answer differently each time. The [check of its reason](#checking-the-models-reason) finds invented
+  values, but not every false statement and no wrong conclusion.
+- The model gets no similar solved cases. It cannot ask for more data, run a check itself or recommend a repair.
 - The model sees at most 200 records of an incident: alarms, texts and settings first, then an even
   selection of measurements. The checks use all of them.
 - The paper's trained model, SEKA-FT, is not included. Its results do not apply to this code. The
@@ -2081,7 +2121,6 @@ does not repeat what is described elsewhere:
 |---|---|---|---|
 | High | Rules and test cases have the same author | A wrong idea about a fault is in both, so no test fails | Cases from someone else, best of all solved incidents |
 | High | One set of limits applies to all cells | Low band, mid band and millimeter wave need different limits | Limits for each band or group of cells in the settings file |
-| High | The instructions to the language model contradict each other | They ask for step-by-step reasoning over several causes, but the reply must be a single JSON object with one cause | A reply format with the steps, then a new comparison |
 | Medium | The language model and the search by meaning are only tested with stand-ins | A change that confuses a real model goes unnoticed | A small real model in a scheduled CI job |
 | Medium | A new check must be entered in up to six files | One of them is easily forgotten; tests find only some of these gaps | One definition for each check, from which the rest is derived |
 | Medium | Text recognition lags behind the checks: 30 of 65 causes have no built-in phrase, and 6 besides M8 have no example sentence for the search by meaning | Tickets about these causes are recognized less often or not at all | More phrases and examples, then a new measurement on unseen tickets |
@@ -2187,6 +2226,7 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── client.py         # Talks to an OpenAI-style API
 │       │   ├── text_search.py    # Finds causes in tickets by meaning
 │       │   ├── text_examples.py  # Example sentences for each cause
+│       │   ├── reason_check.py   # Compares the model's reason with the data
 │       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       ├── training/             # Training a model as in the paper

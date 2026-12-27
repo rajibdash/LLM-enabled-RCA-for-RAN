@@ -562,6 +562,7 @@ LLM-enabled-RCA-for-RAN/
 │       │   ├── client.py         # Talks to an OpenAI-style API
 │       │   ├── text_search.py    # Finds causes in tickets by meaning
 │       │   ├── text_examples.py  # Example sentences for each cause
+│       │   ├── reason_check.py   # Compares the model's reason with the data
 │       │   └── engine.py         # Asks the model and checks its choice
 │       ├── validation/           # Evidence-grounded hypothesis verification
 │       ├── training/             # Training a model as in the paper

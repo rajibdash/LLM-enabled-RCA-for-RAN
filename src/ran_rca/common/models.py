@@ -128,13 +128,25 @@ class RootCauseHypothesis:
     references: list[str] = field(default_factory=list)
     #: True if a language model chose this cause. Only breaks ties in ranking.
     preferred: bool = False
-    #: The language model's reason. Kept apart from the evidence, because
-    #: nothing checks whether it is true.
+    #: The language model's reason. Kept apart from the evidence, because it
+    #: may not be true.
     model_reason: str = ""
+    #: What the reason says that fits the data, and what does not.
+    model_facts_confirmed: list[str] = field(default_factory=list)
+    model_facts_wrong: list[str] = field(default_factory=list)
     #: Name of the check that found this cause; empty if none did.
     check: str = ""
     #: When the cause was present, if not during the whole incident.
     periods: list[tuple[datetime, datetime]] = field(default_factory=list)
+
+    def _describe_facts(self) -> str:
+        """Say how well the language model's reason fits the data."""
+        parts = []
+        if self.model_facts_confirmed:
+            parts.append(f"found in the data: {'; '.join(self.model_facts_confirmed)}")
+        if self.model_facts_wrong:
+            parts.append(f"WRONG: {'; '.join(self.model_facts_wrong)}")
+        return ". ".join(parts) or "none cited, so it could not be checked"
 
     def explain(self, with_checks: bool = True) -> str:
         """Produce a short, explainable-output style summary.
@@ -157,7 +169,8 @@ class RootCauseHypothesis:
         if self.references:
             lines.append("Related documents: " + "; ".join(self.references))
         if self.model_reason:
-            lines.append(f"Language model's reason (not checked): {self.model_reason}")
+            lines.append(f"Language model's reason: {self.model_reason}")
+            lines.append(f"Values in this reason: {self._describe_facts()}")
         if self.contradicting_evidence:
             lines.append(
                 "Contradicting evidence: " + "; ".join(self.contradicting_evidence)
@@ -320,6 +333,8 @@ class RCAResult:
                     "contradicting_evidence": hyp.contradicting_evidence,
                     "references": hyp.references,
                     "model_reason": hyp.model_reason,
+                    "model_facts_confirmed": hyp.model_facts_confirmed,
+                    "model_facts_wrong": hyp.model_facts_wrong,
                 }
                 for hyp in self.ranked_hypotheses
             ],

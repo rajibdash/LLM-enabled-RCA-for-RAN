@@ -11,6 +11,7 @@ import ipaddress
 import json
 import logging
 import os
+import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
@@ -22,6 +23,10 @@ logger = logging.getLogger(__name__)
 
 class LLMError(RuntimeError):
     """The model could not be reached or gave an unusable reply."""
+
+
+class RequestRefusedError(LLMError):
+    """The server does not accept this form of request."""
 
 
 @dataclass
@@ -96,7 +101,10 @@ def _ask(settings: LLMSettings, path: str, payload: dict[str, Any]) -> Any:
     try:
         with urllib.request.urlopen(request, timeout=settings.timeout_seconds) as response:
             return json.load(response)
-    # OSError covers refused connections, timeouts and HTTP error codes.
+    except urllib.error.HTTPError as exc:
+        kind = RequestRefusedError if exc.code in (400, 422) else LLMError
+        raise kind(f"no usable reply from {settings.base_url}: {exc}") from exc
+    # OSError covers refused connections and timeouts.
     except (OSError, ValueError) as exc:
         raise LLMError(f"no usable reply from {settings.base_url}: {exc}") from exc
 
@@ -107,11 +115,14 @@ class ChatClient:
     def __init__(self, settings: LLMSettings | None = None) -> None:
         """Create a client. No connection is made until ``complete`` is called."""
         self.settings = settings or LLMSettings()
+        #: Extra setting that makes the model reply with JSON. Not every
+        #: server knows it, so it is dropped if the server refuses it.
+        self._format: dict[str, Any] = {"response_format": {"type": "json_object"}}
 
     def complete(self, system: str, user: str) -> str:
         """Return the model's reply. Raises ``LLMError`` if there is none."""
         settings = self.settings
-        reply = _ask(settings, "/chat/completions", {
+        request = {
             "model": settings.name,
             "messages": [
                 {"role": "system", "content": system},
@@ -120,7 +131,14 @@ class ChatClient:
             "temperature": settings.temperature,
             "max_tokens": settings.max_tokens,
             "top_p": settings.top_p,
-        })
+        }
+        try:
+            reply = _ask(settings, "/chat/completions", {**request, **self._format})
+        except RequestRefusedError:
+            if not self._format:
+                raise
+            reply = _ask(settings, "/chat/completions", request)
+            self._format = {}
         try:
             content = reply["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:

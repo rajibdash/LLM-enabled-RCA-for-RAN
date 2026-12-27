@@ -124,5 +124,7 @@ def test_model_is_told_what_was_not_measured():
     """A language model must not read missing data as a good result."""
     group = correlate_by_entity(normalize_records(_rows("ue_speed_kmh", 30)))["c"][0]
     prompt = build_decision_prompt(group, run_diagnostic_checks(group), ["M1"], [])
-    assert "speed_check: False" in prompt and "handover_check: not measured" in prompt
+    fine, missing = prompt.split("Measured and fine: ")[1].split("\n")[:2]
+    assert fine == "speed_check"
+    assert missing.startswith("Not measured: ") and "handover_check" in missing
 

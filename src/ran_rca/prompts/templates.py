@@ -25,6 +25,14 @@ SYSTEM_PROMPT = (
     "speculate beyond what the evidence supports."
 )
 
+#: Instructions for the two questions of the optional model step. Each question
+#: asks for one JSON object, so this must not ask for free text.
+STEP_PROMPT = (
+    "You are a telecom network root-cause-analysis assistant. Use only the "
+    "evidence you are given, and copy names and values exactly. Never guess "
+    "a missing value. Reply with the requested JSON object and nothing else."
+)
+
 
 def format_evidence_block(evidence: Evidence) -> str:
     """Render a single evidence item as one canonical context line."""
